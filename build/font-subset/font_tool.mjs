@@ -14,7 +14,7 @@ import wawoff2 from 'wawoff2';
 const require = createRequire(import.meta.url);
 
 async function subsetTtf(ttf, gids, unicodes) {
-  const wasm = await readFile(require.resolve('harfbuzzjs/hb-subset.wasm'));
+  const wasm = await readFile(require.resolve('harfbuzzjs/dist/harfbuzz-subset.wasm'));
   const { instance: { exports: hb } } = await WebAssembly.instantiate(wasm);
   // re-derive on use: growing wasm memory detaches earlier views
   const heap = () => new Uint8Array(hb.memory.buffer);

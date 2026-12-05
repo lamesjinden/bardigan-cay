@@ -35,7 +35,7 @@
 (defn- add-missing-docs!
   "Ensures a search document exists for each of hashes, fetching texts
   from the card-text store. Engine calls serialize on the engine
-  object: datalevin 1.0.2's remove-doc and search take no internal
+  object: datalevin's remove-doc and search (as of 1.2.11) take no internal
   lock."
   [{:keys [kv engine]} hashes]
   (let [missing (locking engine

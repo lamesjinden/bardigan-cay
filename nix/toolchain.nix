@@ -17,7 +17,7 @@ rec {
 
   # Node.js for shadow-cljs and npm dependencies (npm ships with the node
   # package).
-  nodejs = pkgs.nodejs_22;
+  nodejs = pkgs.nodejs_24;
 
   # Language toolchain shared verbatim by dev + the build image: babashka
   # drives the build tasks, clojure/JDK compile the server uberjar, node runs

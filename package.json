@@ -13,19 +13,18 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "harfbuzzjs": "0.10.3",
-    "lightningcss-cli": "1.33.0",
-    "shadow-cljs": "3.4.12",
+    "harfbuzzjs": "1.6.4",
+    "shadow-cljs": "3.5.15",
     "wawoff2": "2.0.1"
   },
   "dependencies": {
-    "ace-builds": "1.44.0",
+    "ace-builds": "1.45.2",
     "highlight.js": "11.12.0",
-    "material-symbols": "0.46.0",
-    "mermaid": "11.17.2",
-    "plotly.js": "3.7.0",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "material-symbols": "0.50.0",
+    "mermaid": "12.4.1",
+    "plotly.js": "4.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-plotly.js": "4.1.0"
   }
 }

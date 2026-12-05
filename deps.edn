@@ -5,34 +5,34 @@
  ;; alias, so without the exclusion the SERVER uberjar ships megabytes of
  ;; compiler jars it never loads.
  :deps  {org.clojure/core.async        {:mvn/version "1.9.865"}
-         markdown-clj/markdown-clj     {:mvn/version "1.12.9"}
+         markdown-clj/markdown-clj     {:mvn/version "1.12.16"}
          com.alchemyislands/patterning {:git/url "https://github.com/interstar/Patterning-Core.git"
-                                        :sha "c22baf29cf33be1dd83dde3d0226b38ae96f77fa"
+                                        :sha "92e97ccd04a8412d396acf7100fa2619f6e12113"
                                         :exclusions [org.clojure/clojurescript]}
-         org.babashka/sci              {:mvn/version "0.15.58"}
-         org.slf4j/slf4j-nop           {:mvn/version "2.0.18"}}
+         org.babashka/sci              {:mvn/version "0.15.60"}
+         org.slf4j/slf4j-nop           {:mvn/version "2.0.20"}}
 
  :aliases
  {:dev
   {:extra-paths ["dev"]
    :extra-deps  {expound/expound   {:mvn/version "0.9.0"}
-                 cider/cider-nrepl {:mvn/version "0.62.2"}}}
+                 cider/cider-nrepl {:mvn/version "0.64.1"}}}
 
   :client
   {:extra-deps  {org.clojure/clojurescript      {:mvn/version "1.12.145"}
                  org.clojure/math.combinatorics {:mvn/version "0.3.2"}
                  org.clojure/tools.reader       {:mvn/version "1.6.0"}
-                 dev.weavejester/cljfmt         {:mvn/version "0.16.5"}
+                 dev.weavejester/cljfmt         {:mvn/version "0.16.6"}
                  kixi/stats                     {:mvn/version "0.5.9"}
                  reagent/reagent                {:mvn/version "2.0.1"}
-                 rewrite-clj/rewrite-clj        {:mvn/version "1.2.55"}}
+                 rewrite-clj/rewrite-clj        {:mvn/version "1.3.59"}}
    :extra-paths ["src/client"]}
 
   :client-tests
   {:extra-paths ["test/client"]}
 
   :shadow
-  {:extra-deps {thheller/shadow-cljs {:mvn/version "3.4.12"}
+  {:extra-deps {thheller/shadow-cljs {:mvn/version "3.5.15"}
                 binaryage/devtools   {:mvn/version "1.0.7"}}}
 
   :server
@@ -41,16 +41,16 @@
    :jvm-opts    ["--add-opens=java.base/java.nio=ALL-UNNAMED"
                  "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
                  "--enable-native-access=ALL-UNNAMED"]
-   :extra-deps  {org.clojure/clojure                {:mvn/version "1.12.5"}
-                 datalevin/datalevin      {:mvn/version "1.0.2"}
+   :extra-deps  {org.clojure/clojure                {:mvn/version "1.12.8"}
+                 datalevin/datalevin      {:mvn/version "1.2.11"}
                  io.github.lamesjinden/JobServer {:git/sha "65c71bb94b4645c54c6d6edc4fe593642a6f4d55"}
                  ;; required at runtime by JobServer's spec/fspec validation
                  org.clojure/test.check   {:mvn/version "1.1.3"}
                  org.clojure/data.json    {:mvn/version "2.5.2"}
                  org.clojure/tools.cli    {:mvn/version "1.4.256"}
-                 org.commonmark/commonmark          {:mvn/version "0.30.0"}
-                 org.eclipse.jgit/org.eclipse.jgit  {:mvn/version "7.8.0.202609011348-r"}
-                 org.commonmark/commonmark-ext-gfm-tables {:mvn/version "0.30.0"}
+                 org.commonmark/commonmark          {:mvn/version "0.33.0"}
+                 org.eclipse.jgit/org.eclipse.jgit  {:mvn/version "7.8.1.202611041320-r"}
+                 org.commonmark/commonmark-ext-gfm-tables {:mvn/version "0.33.0"}
                  ring/ring-defaults       {:mvn/version "0.7.1"}
                  ring/ring-json           {:mvn/version "0.5.1"}
                  hiccup/hiccup            {:mvn/version "2.0.0"}
@@ -60,14 +60,14 @@
                  remus/remus              {:mvn/version "0.2.6"}
                  selmer/selmer            {:mvn/version "1.13.5"}
                  com.taoensso/timbre      {:mvn/version "6.8.0"}
-                 org.clj-commons/hickory {:mvn/version "0.7.7"}}
+                 org.clj-commons/hickory {:mvn/version "0.7.8"}}
    :extra-paths ["src/server"]}
 
   :server-tests
   {:extra-paths ["test/server"]}
 
   :dev-server
-  {:extra-deps {ring/ring-devel     {:mvn/version "1.15.5"}
+  {:extra-deps {ring/ring-devel     {:mvn/version "1.15.6"}
                 ring-cors/ring-cors {:mvn/version "0.1.13"}}}
 
   :run-dev-server
@@ -86,7 +86,7 @@
 
   :uberjar
   {:deps        {io.github.clojure/tools.build {:mvn/version "0.10.14"}
-                 babashka/process {:mvn/version "0.6.25"}
-                 org.clj-commons/hickory {:mvn/version "0.7.7"}}
+                 babashka/process {:mvn/version "0.6.26"}
+                 org.clj-commons/hickory {:mvn/version "0.7.8"}}
    :extra-paths ["build"]
    :ns-default  build}}}
