@@ -14,6 +14,7 @@
    [wiki.bc.events.navigation :as e-nav]
    [wiki.bc.events.progression :as e-progress]
    [wiki.bc.events.rendering :as e-rendering]
+   [wiki.bc.events.revision :as e-revision]
    [wiki.bc.events.saving :as e-saving]
    [wiki.bc.events.searching :as e-searching]
    [wiki.bc.jobs.jobs-process :as jobs-process]
@@ -21,6 +22,7 @@
    [wiki.bc.mode :as mode]
    [wiki.bc.navigation :as nav]
    [wiki.bc.rendering.render-process :as rendering-render]
+   [wiki.bc.revision.revision-list-process :as revision-list-process]
    [wiki.bc.saving.append-page-process :as append-page-process]
    [wiki.bc.saving.save-card-process :as save-card-process]
    [wiki.bc.saving.save-page-process :as save-page-process]
@@ -69,6 +71,7 @@
     (save-card-process/<create-save-card-process (e-saving/create-saving-card$))
     (append-page-process/<create-append-page-process (e-saving/create-appending-page$))
     (search-process/<create-search-process (e-searching/create-searching$))
+    (revision-list-process/<create-revision-list-process (e-revision/create-loading-revisions$))
     (move-card-process/<create-move-card-process (e-cards/create-moving-card$))
     (reorder-card-process/<create-reorder-card-process (e-cards/create-reordering-card$))))
 

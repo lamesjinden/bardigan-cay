@@ -2192,4 +2192,64 @@ main > .page-source {
   padding: 8px;
 }
 
+.revision-list-retry {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+/* a placeholder row while the list loads: the columns of .revision-item,
+   each holding a pulsing bar (.animate-pulse, as in .skeleton-root) */
+.revision-skeleton-item {
+  align-items: center;
+  column-gap: 10px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 4px 6px;
+}
+
+.revision-skeleton-item > div {
+  height: 0.8em;
+  margin: 0.35em 0;
+}
+
+.revision-skeleton-sha {
+  width: 4.5em;
+}
+
+.revision-skeleton-date {
+  width: 9em;
+}
+
+.revision-skeleton-author {
+  width: 6em;
+}
+
+/* the message bars differ in width from row to row, so the rows read
+   as text */
+.revision-skeleton-message {
+  width: 65%;
+}
+
+.revision-skeleton-item:nth-child(5n + 1) .revision-skeleton-message {
+  width: 70%;
+}
+
+.revision-skeleton-item:nth-child(5n + 2) .revision-skeleton-message {
+  width: 45%;
+}
+
+.revision-skeleton-item:nth-child(5n + 3) .revision-skeleton-message {
+  width: 85%;
+}
+
+.revision-skeleton-item:nth-child(5n + 4) .revision-skeleton-message {
+  width: 55%;
+}
+
 /* #endregion */

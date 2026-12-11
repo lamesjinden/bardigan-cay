@@ -1,7 +1,8 @@
 (ns wiki.bc.views.revision-list
   (:require [reagent.core :as r]
             [wiki.bc.revision :as revision]
-            [wiki.bc.temporal :as temporal]))
+            [wiki.bc.temporal :as temporal]
+            [wiki.bc.views.skeleton :refer [skeleton]]))
 
 (defn- revision-item [db page-name current-sha entry]
   (let [sha (revision/->sha entry)
@@ -21,14 +22,45 @@
       (when (revision/->head? entry)
         [:span.revision-tag "HEAD"])]]))
 
-;; the list is the styled tray, so an empty history shows as its only entry
-(defn- revision-entries [db page-name entries current-sha]
-  [:ul.revision-list
-   (if (empty? entries)
-     [:li.revision-list-status "No committed revisions of this page."]
-     (for [entry entries]
-       ^{:key (revision/->sha entry)}
-       [revision-item db page-name current-sha entry]))])
+;; placeholder rows in the columns of real rows, shown while the first
+;; request for the list is in flight; main.css sizes the bars
+(def ^:private skeleton-item-count 5)
+
+(defn- skeleton-item []
+  [:li.revision-skeleton-item {:aria-hidden true}
+   [skeleton {:class "revision-skeleton-sha"}]
+   [skeleton {:class "revision-skeleton-date"}]
+   [skeleton {:class "revision-skeleton-author"}]
+   [skeleton {:class "revision-skeleton-message"}]])
+
+(defn- failed-status [db]
+  [:li.revision-list-status
+   "Could not load the revisions of this page. "
+   [:button.revision-list-retry {:type     "button"
+                                 :on-click (fn [] (revision/<load-revisions! db))}
+    "Retry"]])
+
+;; the list is the styled tray, so a status (no history, a failed
+;; request) shows as its only entry
+(defn- revision-entries [db page-name revisions current-sha]
+  (let [state (revision/list-state revisions)]
+    [:ul.revision-list {:aria-busy (= :loading state)}
+     (case state
+       :loading
+       (for [index (range skeleton-item-count)]
+         ^{:key index}
+         [skeleton-item])
+
+       :failed
+       [failed-status db]
+
+       :empty
+       [:li.revision-list-status "No committed revisions of this page."]
+
+       :entries
+       (for [entry (:entries revisions)]
+         ^{:key (revision/->sha entry)}
+         [revision-item db page-name current-sha entry]))]))
 
 (defn- reveal-current!
   "Scrolls the list just far enough to show the revision being viewed.
@@ -58,7 +90,6 @@
       :component-did-update   (fn [] (reveal-current! @!container))
       :reagent-render
       (fn [db db-revisions db-revision]
-        (let [{:keys [entries]} @db-revisions
-              current-sha (revision/->sha @db-revision)]
+        (let [current-sha (revision/->sha @db-revision)]
           [:div.revision-list-container {:ref (fn [element] (reset! !container element))}
-           [revision-entries db (:current-page @db) entries current-sha]]))})))
+           [revision-entries db (:current-page @db) @db-revisions current-sha]]))})))

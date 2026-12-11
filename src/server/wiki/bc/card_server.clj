@@ -133,10 +133,11 @@ If you would *like* to create a page with this name, simply click the [Edit] but
      :nav-links       (:nav-links server-snapshot)
      :git_enabled     (git-enabled? server-snapshot)}))
 
-(defn- page-revisions
+(defn page-revisions
   "The commits that touched page-name, newest first; empty outside a
-  repository. Sent with every prepared page so the client has the list
-  in hand before the user asks for it."
+  repository. Served on request (the client asks when the user opens
+  the revision list) and with each snapshot, whose banner places its
+  commit in the list; the live page does not carry it."
   [server-snapshot page-name]
   (if (git-enabled? server-snapshot)
     (git-repo/page-revisions (:git-repo server-snapshot) page-name)
@@ -158,8 +159,7 @@ If you would *like* to create a page with this name, simply click the [Edit] but
   (let [{:keys [page_name]} arguments
         ps (:page-store server-snapshot)]
     (merge (page-config server-snapshot)
-           {:page_name page_name
-            :revisions (page-revisions server-snapshot page_name)}
+           {:page_name page_name}
            (if (.page-exists? ps page_name)
              {:cards        (load->cards server-snapshot page_name)
               :system_cards [(system/backlinks server-snapshot page_name)]}

@@ -142,6 +142,22 @@
           (util/->json-response))
       (util/create-not-found uri))))
 
+(def api-page-revisions-request-pattern #"/api/pages/(.+)/revisions")
+
+;; the commits that touched the page, newest first; the client asks when
+;; the user opens the revision list. Not found outside a git repository:
+;; the feature is then not offered
+(defn handle-api-page-revisions [{:keys [card-server uri] :as _request}]
+  (let [match (re-matches api-page-revisions-request-pattern uri)
+        page-name (codec/url-decode (get match 1))
+        server-snapshot @card-server]
+    (if (card-server/git-enabled? server-snapshot)
+      (-> {:page_name page-name
+           :revisions (card-server/page-revisions server-snapshot page-name)}
+          (json/write-str)
+          (util/->json-response))
+      (util/create-not-found uri))))
+
 (defn handle-api-search [{:keys [card-server] :as request}]
   (let [{{query :q} :params} request
         server-snapshot @card-server]
@@ -228,6 +244,7 @@
 (def routes {:root                   {:get handle-root-request}
              :api-init               {:get handle-api-init}
              :api-page               {:get handle-api-page}
+             :api-page-revisions     {:get handle-api-page-revisions}
              :pages                  {:get handle-pages-request}
              :api-system-db          {:get handle-api-system-db}
              :api-search             {:get handle-api-search}
@@ -246,6 +263,7 @@
     (= uri "/") :root
     (= uri "/api/init") :api-init
     (re-matches api-pages-request-pattern uri) :api-page
+    (re-matches api-page-revisions-request-pattern uri) :api-page-revisions
     (re-matches pages-request-pattern uri) :pages
     (= uri "/api/system/db") :api-system-db
     (= uri "/api/search") :api-search

@@ -39,9 +39,10 @@
     (try
       (testing "the live page is offered the feature"
         (is (true? (:git_enabled (card-server/resolve-page server nil {:page_name "Home"} nil)))))
-      (testing "the page's revisions come with the live page and the snapshot"
+      (testing "the page's revisions come with the snapshot, not the live page"
+        (is (not (contains? (card-server/resolve-page server nil {:page_name "Home"} nil) :revisions)))
         (is (= [first-sha]
-               (mapv :sha (:revisions (card-server/resolve-page server nil {:page_name "Home"} nil)))))
+               (mapv :sha (card-server/page-revisions server "Home"))))
         (is (= [second-sha first-sha]
                (mapv :sha (:revisions (card-server/resolve-revision-page server "Source" first-sha))))))
       (testing "transclusions resolve against the same revision"
@@ -89,7 +90,7 @@
           (is (= "NewName" (-> page :revision :page_name)))))
       (testing "the revision list names the page as it was at each commit"
         (is (= ["NewName" "OldName"]
-               (mapv :page_name (:revisions (card-server/resolve-page server nil {:page_name "NewName"} nil))))))
+               (mapv :page_name (card-server/page-revisions server "NewName")))))
       (testing "a page absent at the revision has no name there"
         (is (nil? (-> (card-server/resolve-revision-page server "Nope" first-sha) :revision :page_name))))
       (finally
@@ -99,7 +100,7 @@
   (let [dir (temp-wiki-dir {"Home" "hello"})
         server (make-server dir nil)]
     (is (false? (:git_enabled (card-server/resolve-page server nil {:page_name "Home"} nil))))
-    (is (= [] (:revisions (card-server/resolve-page server nil {:page_name "Home"} nil))))
+    (is (= [] (card-server/page-revisions server "Home")))
     (is (false? (card-server/git-enabled? server)))))
 
 (defn- request [server uri params]
@@ -119,9 +120,19 @@
         repo (git-repo/open-repo (str dir))
         server (make-server dir repo)]
     (try
-      (testing "the revision list rides along with the page"
+      (testing "the live page does not carry the revision list"
         (let [response (request server "/api/page/Home" {})]
           (is (= 200 (:status response)))
+          (is (not (contains? (-> (json-body response) :server_prepared_page) :revisions)))))
+      (testing "the revision list has its own route"
+        (let [response (request server "/api/pages/Home/revisions" {})
+              body (json-body response)]
+          (is (= 200 (:status response)))
+          (is (= "Home" (:page_name body)))
+          (is (= ["second" "first"] (mapv :message (:revisions body)))))
+        (is (= [] (:revisions (json-body (request server "/api/pages/Nope/revisions" {}))))))
+      (testing "a snapshot carries the revision list"
+        (let [response (request server "/api/page/Home" {:rev first-sha})]
           (is (= 2 (count (-> (json-body response) :server_prepared_page :revisions))))))
       (testing "the page at a revision, through the page route"
         (let [response (request server "/api/page/Home" {:rev (subs first-sha 0 7)})
@@ -150,6 +161,5 @@
   (let [dir (temp-wiki-dir {"Home" "hello"})
         server (make-server dir nil)]
     (is (= 404 (:status (request server "/api/page/Home" {:rev "HEAD"}))))
-    (let [response (request server "/api/page/Home" {})]
-      (is (= 200 (:status response)))
-      (is (= [] (-> (json-body response) :server_prepared_page :revisions))))))
+    (is (= 404 (:status (request server "/api/pages/Home/revisions" {}))))
+    (is (= 200 (:status (request server "/api/page/Home" {}))))))

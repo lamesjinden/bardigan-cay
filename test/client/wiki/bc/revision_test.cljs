@@ -27,3 +27,24 @@
   (testing "no former name when the page did not exist, or off a snapshot"
     (is (nil? (revision/former-name {"page_name" nil} "NewName")))
     (is (nil? (revision/former-name nil "NewName")))))
+
+(deftest list-state-test
+  (testing "a list not yet held shows as loading"
+    (is (= :loading (revision/list-state {:entries nil :loading? true}))))
+  (testing "a failed first request shows as failed"
+    (is (= :failed (revision/list-state {:entries nil :failed? true}))))
+  (testing "a held list shows, also during a refresh or after a failed one"
+    (is (= :entries (revision/list-state {:entries entries :loading? true})))
+    (is (= :entries (revision/list-state {:entries entries :failed? true})))
+    (is (= :empty (revision/list-state {:entries []})))))
+
+(deftest request-transitions-test
+  (testing "a request clears an earlier failure"
+    (is (= {:entries nil :loading? true :failed? false}
+           (revision/requested {:entries nil :loading? false :failed? true}))))
+  (testing "delivered entries replace the held list"
+    (is (= {:entries entries :loading? false :failed? false}
+           (revision/received {:entries [] :loading? true :failed? false} entries))))
+  (testing "a failed request keeps the held list"
+    (is (= {:entries entries :loading? false :failed? true}
+           (revision/received {:entries entries :loading? true :failed? false} nil)))))

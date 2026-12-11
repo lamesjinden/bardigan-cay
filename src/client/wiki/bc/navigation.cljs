@@ -9,21 +9,45 @@
 ;; region load page
 
 (def default-revisions
-  "The per-page revision list, closed and empty, and whether a snapshot
-   shows its page source in place of the rendered cards."
-  {:open?   false
-   :source? false
-   :entries []})
+  "The per-page revision list, closed and not yet loaded, and whether a
+   snapshot shows its page source in place of the rendered cards.
+   :entries is nil until the list arrives; :loading? and :failed? tell
+   how the request for it stands (see wiki.bc.revision)."
+  {:open?    false
+   :source?  false
+   :entries  nil
+   :loading? false
+   :failed?  false})
+
+(defn- loaded-revisions
+  "The [:revisions] value after a page load. A snapshot carries the
+   list of its page, so it replaces what is held. The live page carries
+   no list: the list of the same page stays as it is (a request in
+   flight included), and the list of another page goes."
+  [held same-page? snapshot? served-entries]
+  (cond
+    snapshot?
+    (assoc default-revisions
+           :open? (boolean (and same-page? (:open? held)))
+           :source? (boolean (and same-page? (:source? held)))
+           :entries (vec served-entries))
+
+    same-page?
+    (assoc held :source? false)
+
+    :else
+    default-revisions))
 
 (defn load-page!
   "Loads a page response body into the app-db.
 
    :revision is the commit (string-keyed, as served) the loaded page is
-   a read-only snapshot of, nil for the live page; :revisions are the
-   page's commits, served with the page so the list opens without a
-   round trip -- an open list stays open while the page stays the same
-   (stepping between its revisions) and closes on leaving the page, and
-   likewise the source view stays on from snapshot to snapshot;
+   a read-only snapshot of, nil for the live page; :revisions holds
+   the page's commits, which a snapshot brings with it and the live
+   page leaves to a request of their own (see loaded-revisions) -- an
+   open list stays open while the page stays the same (stepping between
+   its revisions) and closes on leaving the page, and likewise the
+   source view stays on from snapshot to snapshot;
    :git-enabled? is whether the server offers revisions at all."
   [db body]
   (let [edn (js->clj body)
@@ -38,15 +62,10 @@
         start-page-name (get server-prepared-page "start_page_name")
         nav-links (get server-prepared-page "nav-links")
         revision (get server-prepared-page "revision")
-        revisions (vec (get server-prepared-page "revisions"))
+        revisions (get server-prepared-page "revisions")
         git-enabled? (boolean (get server-prepared-page "git_enabled"))]
     (swap! db (fn [state]
-                (let [same-page? (= page-name (:current-page state))
-                      revisions-open? (and same-page?
-                                           (get-in state [:revisions :open?]))
-                      source? (and same-page?
-                                   (some? revision)
-                                   (get-in state [:revisions :source?]))]
+                (let [same-page? (= page-name (:current-page state))]
                   (assoc state
                          :current-page page-name
                          :site-url site-url
@@ -58,9 +77,10 @@
                          :nav-links nav-links
                          :revision revision
                          :git-enabled? git-enabled?
-                         :revisions {:open?   (boolean revisions-open?)
-                                     :source? (boolean source?)
-                                     :entries revisions}
+                         :revisions (loaded-revisions (:revisions state)
+                                                      same-page?
+                                                      (some? revision)
+                                                      revisions)
                          :mode :viewing
                          ;; a page load ends presentation mode
                          :deck nil))))))
