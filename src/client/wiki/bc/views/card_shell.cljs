@@ -4,6 +4,7 @@
             [wiki.bc.card :as cards]
             [wiki.bc.events.expansion :as e-expansion]
             [wiki.bc.events.rendering :as e-rendering]
+            [wiki.bc.location :as location]
             [wiki.bc.navigation :as nav]
             [wiki.bc.revision :as revision]
             [wiki.bc.view :refer [->display]]
@@ -20,34 +21,36 @@
 (defn collapsed? [local-db]
   (not (expanded? local-db)))
 
-(defn viewing? [local-db]
-  (= :viewing (:mode @local-db)))
+(defn viewing? [db local-db]
+  (not= (:edit-generation @local-db) (:page-load @db 0)))
 
 (defn toggle-local-expanded-state! [local-db e]
   (swap! local-db update :expanded-state {:expanded  :collapsed
                                           :collapsed :expanded})
   (.preventDefault e))
 
-(defn enter-edit-mode! [local-db]
-  (when (not= :editing (:mode @local-db))
-    (swap! local-db assoc :mode :editing)))
+(defn enter-edit-mode! [db local-db]
+  (swap! local-db assoc :edit-generation (:page-load @db 0)))
 
 (defn- on-link-clicked [db e aux-clicked?]
-  (when-let [target (cards/wikilink-data e)]
-    (nav/<on-link-clicked db e target aux-clicked?)))
+  (if-let [address (cards/cardlink-address e)]
+    (when-not aux-clicked?
+      (location/follow-card-link! db e address))
+    (when-let [target (cards/wikilink-data e)]
+      (location/<follow-link! db e target (cards/wikilink-address e) aux-clicked?))))
 
 (defn- on-transclude-link-clicked [db e {:strs [source-page] :as _transcluded}]
   (nav/<on-link-clicked db e source-page false))
 
 ;; expanding is always allowed; editing only when the card is editable?
 ;; (never in a read-only snapshot)
-(defn- on-card-double-clicked [local-db editable?]
+(defn- on-card-double-clicked [db local-db editable?]
   (cond
     (collapsed? local-db)
     (swap! local-db assoc :expanded-state :expanded)
 
     editable?
-    (enter-edit-mode! local-db)))
+    (enter-edit-mode! db local-db)))
 
 (defn- ->initial-expanded-state [card-configuration]
   (or (-> (get card-configuration :display)
@@ -60,8 +63,7 @@
                           :editor         nil
                           :editable?      (cards/editable? card)
                           :expanded-state (->initial-expanded-state card-configuration)
-                          :hash           (cards/->hash card)
-                          :mode           :viewing})
+                          :hash           (cards/->hash card)})
         !editor-element (clojure.core/atom nil)
         !root-element (clojure.core/atom nil)
         rx-theme (r/cursor db [:theme])
@@ -69,11 +71,12 @@
 
     (a/go-loop []
       (when-some [expanded-state (a/<! expanded$)]
-        (swap! local-db assoc :expanded-state expanded-state))
-      (recur))
+        (swap! local-db assoc :expanded-state expanded-state)
+        (recur)))
 
     (r/create-class
-     {:reagent-render
+     {:component-will-unmount (fn [_] (a/close! expanded$))
+      :reagent-render
       (fn [db card component]
         (e-rendering/notify-render (-> @db :current-page) (-> @local-db :hash))
 
@@ -85,8 +88,8 @@
                                       transcluded-data (update :class conj "transcluded")
                                       editable? (update :class conj "editable"))]
           [:div.card-shell card-shell-attributes
-           (if (viewing? local-db)
-             [:article.card-outer {:on-double-click (fn [] (on-card-double-clicked local-db editable?))}
+           (if (viewing? db local-db)
+             [:article.card-outer {:on-double-click (fn [] (on-card-double-clicked db local-db editable?))}
               [:div.card-meta-parent
                [:div.card-meta
                 (when transcluded-data

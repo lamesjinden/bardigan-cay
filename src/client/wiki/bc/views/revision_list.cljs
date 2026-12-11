@@ -1,6 +1,5 @@
 (ns wiki.bc.views.revision-list
   (:require [reagent.core :as r]
-            [wiki.bc.keyboard :as keyboard]
             [wiki.bc.revision :as revision]
             [wiki.bc.temporal :as temporal]))
 
@@ -31,11 +30,6 @@
        ^{:key (revision/->sha entry)}
        [revision-item db page-name current-sha entry]))])
 
-(defn- on-key-up [db e]
-  ;; note - escape doesn't fire for key-press, only key-up
-  (when (= (.-keyCode e) keyboard/key-escape-code)
-    (revision/close-revision-list! db)))
-
 (defn- reveal-current!
   "Scrolls the list just far enough to show the revision being viewed.
    Only the list scrolls (so not scrollIntoView, which would also drag
@@ -56,16 +50,12 @@
           (set! (.-scrollTop list-element) (+ (.-scrollTop list-element) below)))))))
 
 (defn revision-list [db _db-revisions _db-revision]
-  (let [key-up-listener (partial on-key-up db)
-        !container (clojure.core/atom nil)]
+  (let [!container (clojure.core/atom nil)]
     (r/create-class
-     {:component-did-mount    (fn []
-                                (js/window.addEventListener "keyup" key-up-listener)
-                                (reveal-current! @!container))
+     {:component-did-mount    (fn [] (reveal-current! @!container))
       ;; the viewed revision may change from outside the list (the
       ;; banner's step buttons, browser history)
       :component-did-update   (fn [] (reveal-current! @!container))
-      :component-will-unmount (fn [] (js/window.removeEventListener "keyup" key-up-listener))
       :reagent-render
       (fn [db db-revisions db-revision]
         (let [{:keys [entries]} @db-revisions

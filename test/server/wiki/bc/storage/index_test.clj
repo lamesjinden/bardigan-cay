@@ -166,6 +166,27 @@
       (finally
         (index/close! idx)))))
 
+(deftest text-that-does-not-render-as-a-link-records-no-link
+  (let [dir (temp-wiki-dir {"Start" (str "a real link [[About]], an empty card address [[Todo#]], "
+                                         "an empty text [[Other|]], and code [[-1 1] [1 -1]]")
+                            "About" "plain body, no links"})
+        idx (build-index dir)]
+    (try
+      (is (= #{["Start" "About"]} (indexed-links idx)))
+      (finally
+        (index/close! idx)))))
+
+(deftest links-record-the-page-that-a-wiki-link-names
+  (let [dir (temp-wiki-dir {"Start" (str "see [[About|the about page]], [[Todo#next-steps]], "
+                                         "[[Todo#3|the third card]] and [[#intro]]")
+                            "About" "plain body, no links"})
+        idx (build-index dir)]
+    (try
+      (testing "the text and the card of a link are not part of the page name"
+        (is (= #{["Start" "About"] ["Start" "Todo"]} (indexed-links idx))))
+      (finally
+        (index/close! idx)))))
+
 (deftest build-indexes-every-page
   (let [dir (temp-wiki-dir {"Start" "welcome to [[About]] and [[Missing]]"
                             "About" "plain body, no links"})

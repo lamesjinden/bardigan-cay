@@ -5,16 +5,23 @@
   (let [!dialog (clojure.core/atom nil)
         modal-closed$ (a/chan)]
 
-    (a/go-loop [current-request nil]
-      (when-some [[value channel] (a/alts! [confirmation-request$ modal-closed$])]
-        (condp = channel
-          confirmation-request$ (let [dialog-element @!dialog]
-                                  (.showModal dialog-element)
-                                  (recur value))
-          modal-closed$ (do
-                          (let [out-chan (:out-chan current-request)]
-                            (a/>! out-chan value))
-                          (recur nil)))))
+    (a/go-loop []
+      (when-let [{answer$ :out-chan} (a/<! confirmation-request$)]
+        ;; A queued request may already have been withdrawn.
+        (let [[_ port] (a/alts! [answer$] :default nil)]
+          (when (= :default port)
+            (let [element @!dialog]
+              (set! (.-returnValue element) "")
+              (.showModal element)
+              (let [[answer port] (a/alts! [answer$ modal-closed$] :priority true)]
+                (if (= port modal-closed$)
+                  (a/put! answer$ answer)
+                  (do
+                    (when (.-open element)
+                      (.close element))
+                    ;; Drain this dialog's native close event before showing the next.
+                    (a/<! modal-closed$)))))))
+        (recur)))
 
     (fn [_confirmation-request$]
       [:dialog#confirmation-dialog {:ref      (fn [element] (reset! !dialog element))
@@ -23,7 +30,6 @@
                                                       return-value (if (= "default" (.-returnValue dialog-element))
                                                                      :ok
                                                                      :cancel)]
-                                                  (set! (.-returnValue @!dialog) nil)
                                                   (a/put! modal-closed$ return-value)))}
        [:form
         [:div.dialog-description-container

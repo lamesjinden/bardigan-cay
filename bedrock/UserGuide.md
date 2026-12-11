@@ -1,5 +1,6 @@
 
 * [[GettingStarted]] with Bardigan Cay
+* Use [[PresentationMode]] to show a page one card at a time.
 * Examples
   * See [[CodeExamples]] for an explanation and examples of embedded Clojure code in your wiki.
   * See [[EmbeddingExamples]] for explanation and examples of embedding various media types from external sites, such as music and videos.

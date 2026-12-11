@@ -110,6 +110,8 @@
   --blockquote-inset-color: var(--primary-accent-color);
   --muted: 240 4.8% 95.9%;
   --radius: 0.5rem;
+  /* presentation mode: darker than the card surface in each theme */
+  --deck-backdrop-color: #1b1b1b;
 }
 
 .theme-dark {
@@ -136,6 +138,7 @@
   --input-border-color: var(--off-primary-color);
   --progress-bar-background-color: #0078d7;
   --muted: 240 3.7% 15.9%;
+  --deck-backdrop-color: #0a0a0a;
 }
 
 .theme-synthwave84 {
@@ -171,11 +174,12 @@
   --red: #fe4450;
   --red-light: #f97e72;
   --muted: 270 30% 20%;
+  --deck-backdrop-color: #120d1c;
 }
 
 .theme-synthwave84 .card-meta .material-symbols-sharp,
 .theme-synthwave84 .card-gutter .material-symbols-sharp,
-.theme-synthwave84 #app-menu > .app-menu-toggle > .material-symbols-sharp,
+.theme-synthwave84 #app-menu > .app-menu-toggle .material-symbols-sharp,
 .theme-synthwave84 #header-nav a {
   color: #ff7edb;
 }
@@ -610,47 +614,31 @@ div textarea {
   padding: 8px;
 }
 
+/* the open gutter is one row: the input, then the two reorder buttons as
+   one group, then the present button, then the details button. A card with
+   no actions has only the details button, at the right */
 .card-gutter .card-gutter-toolbar {
   align-items: center;
   display: flex;
   gap: 8px;
-  justify-content: center;
-  padding-top: 8px;
+  justify-content: flex-end;
 }
 
-.card-gutter .reorder-top-button {
+.card-gutter .card-gutter-toolbar .big-btn {
+  flex: none;
   margin: 0;
+}
+
+/* one icon serves both reorder buttons; the icon turns, not the button, so
+   the joined edges of the group stay in place */
+.card-gutter .reorder-top-button > span {
+  display: inline-block;
   transform: scale(1, -1);
 }
 
-.card-gutter .reorder-bottom-button {
-  margin: 0;
+.card-gutter .reorder-bottom-button > span {
+  display: inline-block;
   transform: scale(-1, 1);
-}
-
-.details-container {
-  display: grid;
-  grid-auto-rows: 1fr;
-  grid-template-columns: 1fr 1fr;
-  font-size: 1rem;
-}
-
-.details-container .details-label {
-  color: var(--card-details-label-color);
-  display: inline-flex;
-  font-size: small;
-  font-style: italic;
-  width: 100px;
-}
-
-.details-container .details-value {
-  display: inline-flex;
-  font-size: medium;
-  white-space: nowrap;
-}
-
-.details-pair .right {
-  justify-self: end;
 }
 
 .send-elsewhere-container {
@@ -1343,6 +1331,15 @@ dialog::backdrop {
   padding-left: 30px;
 }
 
+.app-menu-container > .menu-list > li.menu-item.disabled {
+  filter: none;
+}
+
+.app-menu-container > .menu-list > li.menu-item.disabled .label {
+  cursor: default;
+  opacity: 0.4;
+}
+
 .app-menu-container > .menu-list > li.submenu-item.active {
   background-color: var(--secondary-background-color);
 }
@@ -1350,6 +1347,41 @@ dialog::backdrop {
 #app-menu > .app-menu-toggle {
   display: inline-block;
   position: relative;
+}
+
+/* the button that opens the menu looks as its icon alone */
+#app-menu > .app-menu-toggle > .app-menu-button {
+  background: none;
+  border: 0;
+  color: inherit;
+  display: block;
+  filter: none;
+  font: inherit;
+  margin: 0;
+  padding: 0;
+}
+
+#app-menu > .app-menu-toggle > .app-menu-button:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+/* an item of the app menu or of the page menu is a button, for the
+   keyboard; the list item gives the hover effect */
+.app-menu-container > .menu-list > li button.label {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  filter: none;
+  font: inherit;
+  margin: 0;
+  text-align: left;
+}
+
+.app-menu-container > .menu-list > li button.label:focus-visible,
+.app-menu-container > .menu-list > li a.label:focus-visible {
+  outline: 2px solid var(--primary-accent-color);
+  outline-offset: -2px;
 }
 
 #app-menu > .app-menu-toggle.jobs-attention::after {
@@ -1369,6 +1401,115 @@ dialog::backdrop {
      wobble; centering restores the natural square box */
   align-self: center;
   animation: job-spin 1.2s linear infinite;
+}
+
+/* #endregion */
+
+/* #region deck */
+
+/* presentation mode: the stage covers the viewport and shows one card */
+
+.app-container.deck-mode > header,
+.app-container.deck-mode .page-controls-container {
+  display: none;
+}
+
+/* the view sets --deck-zoom from the viewport width */
+
+/* the stage scrolls, not the card; it is a size container, so the slide
+   can read the stage size in cqw and cqh units */
+.deck-stage {
+  background-color: var(--deck-backdrop-color);
+  box-sizing: border-box;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: calc(40px * var(--deck-zoom)) 40px;
+  position: fixed;
+  /* the gutter on both edges keeps a tall card in the center */
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  z-index: 200;
+}
+
+/* the frame has the scaled size of the slide; the view sets its height.
+   auto margins center a short card and keep the top of a tall card
+   reachable */
+.deck-frame {
+  flex-shrink: 0;
+  margin: auto;
+  width: min(100%, calc(900px * var(--deck-zoom)));
+}
+
+/* a card with little content shows in a 16:9 frame, with its content at
+   the top, so the first line has the same position on each slide; the
+   stage height limits the frame, so that a short card never needs a
+   scroll. the lengths are divided by the zoom factor
+   because the transform scales the slide */
+.deck-slide {
+  align-content: start;
+  border-radius: var(--card-border-radius);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  min-height: min(
+    calc(min(100cqw, 900px * var(--deck-zoom)) / var(--deck-zoom) * 9 / 16),
+    calc(100cqh / var(--deck-zoom))
+  );
+  padding: 32px 40px;
+  transform: scale(var(--deck-zoom));
+  transform-origin: 0 0;
+  width: calc(100% / var(--deck-zoom));
+}
+
+/* the slide number in the lower left corner, and the trail of a nested
+   deck in the lower right corner */
+/* the backdrop color behind the text keeps it readable where a long trail
+   or a narrow window puts it over the slide */
+.deck-slide-number,
+.deck-trail {
+  background-color: var(--deck-backdrop-color);
+  border-radius: 3px;
+  bottom: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 14px;
+  padding: 1px 6px;
+  pointer-events: none;
+  position: fixed;
+  user-select: none;
+  white-space: nowrap;
+  z-index: 201;
+}
+
+.deck-slide-number {
+  font-variant-numeric: tabular-nums;
+  left: 10px;
+}
+
+/* the last slide of a deck */
+.deck-slide-current.last {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 700;
+}
+
+.deck-trail {
+  right: 18px;
+  text-align: right;
+}
+
+/* a link that is not a wiki link opens in a new tab */
+.deck-slide a[href]:not(.wikilink)::after {
+  content: "\2197";
+  display: inline-block;
+  font-size: 0.75em;
+  margin-left: 0.15em;
+  text-decoration: none;
+  vertical-align: 0.25em;
 }
 
 /* #endregion */
@@ -1423,6 +1564,20 @@ dialog::backdrop {
 .button-container {
   display: flex;
 }
+
+/* the menu of page actions opens below its button, with the list styles
+   of the app menu */
+.page-menu {
+  position: relative;
+}
+
+.page-menu-container {
+  font-size: 1.6rem;
+  font-weight: normal;
+  right: var(--big-btn-margin);
+  top: 100%;
+}
+
 
 /* #endregion */
 
@@ -1600,6 +1755,12 @@ header a {
 .wikilink {
   cursor: pointer;
   color: var(--wikilink-color);
+}
+
+/* a link to a card on the same page moves in the page; a wiki link leaves
+   the page */
+.wikilink.cardlink {
+  text-decoration-style: dotted;
 }
 
 .double-comma-table {

@@ -9,10 +9,12 @@
     TiddlyWiki tables (a pre-pass, since commonmark has no notion of them)
   - wiki links: `[[Page]]` passes through unchanged, but the aliased form
     swaps sides -- BC writes `[[target|display]]` where TiddlyWiki expects
-    `[[display|target]]`. The swap is applied to assembled inline text with
-    code spans shielded behind sentinels, so links inside inline code are
-    left alone."
+    `[[display|target]]`. A card address (`[[Page#card]]`) has no
+    counterpart in TiddlyWiki: the link keeps its text and names the page.
+    The conversion is applied to assembled inline text with code spans
+    shielded behind sentinels, so links inside inline code are left alone."
   (:require [clojure.string :as str]
+            [wiki.bc.common :as common]
             [wiki.bc.util :as util])
   (:import [org.commonmark.ext.gfm.tables TableBlock TableHead TablesExtension]
            [org.commonmark.node BlockQuote BulletList Code Emphasis
@@ -35,11 +37,25 @@
 
 ;; region wiki links
 
-;; BC's aliased form is [[target|display]]; TiddlyWiki's is [[display|target]].
-(def ^:private aliased-wiki-link-pattern #"\[\[([\w\s-:]+?)\|([\w\s\-:\.]+?)\]\]")
+;; BC writes [[target|display]]; TiddlyWiki expects [[display|target]]. A
+;; tiddler is a page, and it has no address for a card: a link with a card
+;; keeps its text and links to the page, and a link to a card on the same
+;; page becomes its text.
+(defn- convert-wiki-link [match]
+  (if-let [{:keys [page address text] :as link} (common/parse-wiki-link match)]
+    (cond
+      (nil? page)
+      (or text (common/wiki-link->default-text link))
+
+      (and (nil? address) (nil? text))
+      (first match)
+
+      :else
+      (str "[[" (or text (common/wiki-link->default-text link)) "|" page "]]"))
+    (first match)))
 
 (defn- swap-aliased-wiki-links [text]
-  (str/replace text aliased-wiki-link-pattern "[[$2|$1]]"))
+  (str/replace text common/wiki-link-pattern convert-wiki-link))
 
 ;; endregion
 

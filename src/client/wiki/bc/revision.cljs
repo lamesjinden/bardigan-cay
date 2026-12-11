@@ -68,8 +68,5 @@
 (defn toggle-source! [db]
   (swap! db update-in [:revisions :source?] not))
 
-(defn close-revision-list! [db]
-  (swap! db assoc-in [:revisions :open?] false))
-
 (defn toggle-revision-list! [db]
   (swap! db update-in [:revisions :open?] not))

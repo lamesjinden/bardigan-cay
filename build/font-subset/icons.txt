@@ -31,13 +31,17 @@ unfold_less
 save
 edit
 history
+# page_menu.cljs (history is listed under tool_bar.cljs)
+more_vert
+slideshow
 # page_header.cljs (snapshot banner steps; navigate_next is listed under nav_bar.cljs)
 navigate_before
 # tool_bar.cljs (snapshot source toggle)
 code
 # page_source.cljs (check is listed under app_menu.cljs)
 content_copy
-# card_gutter.cljs
+# card_gutter.cljs (slideshow is listed above)
+info
 expand_circle_down
 expand_circle_up
 low_priority
@@ -55,3 +59,5 @@ hub
 bookmark
 # bedrock/WorkspaceExample.md
 play_arrow
+# no view of the client uses it; wiki content can
+refresh

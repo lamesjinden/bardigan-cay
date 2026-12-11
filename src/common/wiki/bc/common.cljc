@@ -3,13 +3,62 @@
 
 ;; region Rendering / special Markup
 
-(def double-link-pattern #"\[\[([\w\s-:]+?)\]\]")
-(def double-link-pattern-ext  #"\[\[([\w\s-:]+?)\|([\w\s\-:\.]+?)\]\]")
+;; A wiki link names a page, a card, or both, and can give its own text:
+;;
+;;   [[Page]]  [[Page#card]]  [[#card]]  [[Page|text]]  [[Page#card|text]]
+;;
+;; The part after the '#' is a card address (see wiki.bc.address on the
+;; client): digits are a position, other text is a :card/id. A link with no
+;; page names a card on the page that shows the link.
+(def wiki-link-pattern
+  #"\[\[([\w\s-:]*?)(?:#([\w\s\-:\.]+?))?(?:\|([\w\s\-:\.]+?))?\]\]")
+
+(defn parse-wiki-link
+  "The parts of one match of wiki-link-pattern: {:page :address :text},
+   each nil when the link does not give it. nil when the brackets name
+   neither a page nor a card."
+  [[_whole page address text]]
+  (let [page (not-empty page)
+        address (not-empty address)]
+    (when (or page address)
+      {:page    page
+       :address address
+       :text    (not-empty text)})))
+
+(defn wiki-link->default-text
+  "The text of a link that gives none: what the author wrote in the
+   brackets. A link to a card on the same page thus starts with '#'."
+  [{:keys [page address]}]
+  (str page (when address (str "#" address))))
+
+(defn wiki-link-pages
+  "The pages that the wiki links in `text` name, in order, one for each
+   link. A link to a card on the same page names no page. The matcher is
+   the one that renders the links, so text that does not render as a link
+   names no page."
+  [text]
+  (->> (re-seq wiki-link-pattern text)
+       (keep (comp :page parse-wiki-link))))
+
+;; a link to a card on the same page moves in the page, and a link to a
+;; page leaves it; the 'cardlink' class lets the two look different
+(defn- wiki-link->html [match]
+  (if-let [{:keys [page address text] :as link} (parse-wiki-link match)]
+    (let [text (or text (wiki-link->default-text link))]
+      (cond
+        (nil? page)
+        (str "<a class='wikilink cardlink' data-card='" address "' href='#" address "'>" text "</a>")
+
+        (nil? address)
+        (str "<a class='wikilink' data='" page "' href='/pages/" page "'>" text "</a>")
+
+        :else
+        (str "<a class='wikilink' data='" page "' data-card='" address
+             "' href='/pages/" page "#" address "'>" text "</a>")))
+    (first match)))
 
 (defn double-bracket-links [text]
-  (-> text
-      (string/replace double-link-pattern-ext "<a class='wikilink' data='$1' href='/pages/$1'>$2</a>")
-      (string/replace double-link-pattern "<a class='wikilink' data='$1' href='/pages/$1'>$1</a>")))
+  (string/replace text wiki-link-pattern wiki-link->html))
 
 (defn tag [t s] (str "<" t ">" s "</" t ">"))
 (defn td [s] (tag "td" s))

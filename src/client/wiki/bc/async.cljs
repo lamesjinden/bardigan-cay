@@ -51,9 +51,10 @@
    on-supersede! (optional): called with the superseded value before its
    request is aborted, e.g. to resolve a per-value out-chan.
 
+   A value matching cancel? aborts without starting a replacement.
    Closing the source aborts any in-flight request and closes the returned
    channel."
-  [source$ start-request & {:keys [on-supersede!]}]
+  [source$ start-request & {:keys [on-supersede! cancel?]}]
   (let [out$ (a/chan)]
     (a/go-loop [in-flight nil]
       (let [ports (cond-> [source$]
@@ -70,10 +71,10 @@
               (when on-supersede!
                 (on-supersede! (:input in-flight)))
               ((:abort! in-flight)))
-            (if (nil? value)
-              (a/close! out$)
-              (recur (-> (start-request value)
-                         (assoc :input value)))))
+            (cond
+              (nil? value) (a/close! out$)
+              (and cancel? (cancel? value)) (recur nil)
+              :else (recur (assoc (start-request value) :input value))))
 
           ;; else: the in-flight request's response delivered
           (do

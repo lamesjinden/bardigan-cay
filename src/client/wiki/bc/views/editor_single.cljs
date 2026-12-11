@@ -4,7 +4,7 @@
             [wiki.bc.ace :as ace]
             [wiki.bc.card :as cards]
             [wiki.bc.keyboard :as keyboard]
-            [wiki.bc.events.editing :as e-editing]
+            [wiki.bc.events.view :as e-view]
             [wiki.bc.views.paste-bar-single :refer [paste-bar-single]]))
 
 (defn- single-editor-on-key-s-press [db parent-db local-db e]
@@ -20,20 +20,6 @@
                control?)
       (single-editor-on-key-s-press db parent-db local-db e))))
 
-(defn- single-editor-on-escape-press [parent-db]
-  (let [id (:hash @parent-db)]
-    (a/go
-      (when-let [response (a/<! (e-editing/<notify-editing-ending id))]
-        (when (= response :ok)
-          (swap! parent-db assoc :mode :viewing))))))
-
-(defn- single-editor-on-key-up [parent-db e]
-  ;; note - escape doesn't fire for key-press, only key-up
-  (let [key-code (.-keyCode e)]
-    (cond
-      (= key-code keyboard/key-escape-code)
-      (single-editor-on-escape-press parent-db))))
-
 (defn- theme-tracker [db-theme local-db]
   (ace/set-theme! (:editor @local-db) (ace/pick-ace-theme @db-theme)))
 
@@ -47,28 +33,35 @@
                           :editor-configured? false})
         !edit-box-container (clojure.core/atom nil)
         track-theme (r/track! (partial theme-tracker db-theme local-db))
+        id (random-uuid)
+        close! (fn []
+                 (e-view/<notify-discard id
+                   (fn []
+                     (swap! parent-db dissoc :edit-generation)
+                     (e-view/notify-draft-clean id))))
         saved$ (a/chan)]
     (r/create-class
      {:component-did-mount    (fn []
                                 (a/go
                                   (let [theme             @db-theme
                                         source-data       (get-in @parent-db [:card "source_data"])
-                                        hash              (:hash @parent-db)
-                                        setup-editor-chan (ace/<setup-card-editor theme source-data hash saved$ @!editor-element @!edit-box-container)
+                                        setup-editor-chan (ace/<setup-editor theme source-data id saved$ @!editor-element @!edit-box-container)
                                         ace-instance      (a/<! setup-editor-chan)]
                                     (swap! local-db assoc :editor ace-instance :editor-configured? true))))
       :component-will-unmount (fn []
                                 (destroy-editor local-db)
                                 (r/dispose! track-theme)
                                 (a/close! saved$)
-                                (e-editing/notify-editing-end (:hash @parent-db)))
+                                (e-view/notify-draft-clean id))
       :reagent-render         (fn []
                                 [:div.editor-container {:ref   (fn [element] (reset! !edit-box-container element))
                                                         :class (when (:editor-configured? @local-db) "configured")}
-                                 [paste-bar-single db parent-db local-db]
+                                 [paste-bar-single db parent-db local-db close!]
                                  [:div.edit-box-single {:ref         (fn [element] (reset! !editor-element element))
                                                         :on-key-down (fn [e] (single-editor-on-key-down db parent-db local-db e))
-                                                        :on-key-up   (fn [e] (single-editor-on-key-up parent-db e))}
+                                                        :on-key-up   (fn [e]
+                                                                       (when (= (.-keyCode e) keyboard/key-escape-code)
+                                                                         (close!)))}
                                   (get-in @parent-db [:card "source_data"])]])})))
 
 (defn single-editor-component [{:keys [db dbTheme parentDb editorElement] :as _args}]

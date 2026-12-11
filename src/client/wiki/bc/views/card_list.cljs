@@ -72,11 +72,20 @@
           key-fn (fn [card] (cards/->key card current-page))]
       [:<>
        [:div.user-card-list
-        (let [cards @db-cards]
-          (for [card (filter view/not-blank? cards)
-                :let [key (key-fn card)]]
-            [:div.user-card-list-item {:key key
-                                       :data-card-id key}
+        ;; the items are the slides of the page, in the same order, so the
+        ;; position is the position that a card address uses. Two cards
+        ;; with the same content have the same data-card-id; the position
+        ;; and the React key tell them apart
+        (let [cards (filterv view/not-blank? @db-cards)
+              keys (mapv key-fn cards)]
+          (for [[position card key react-key] (map vector
+                                                   (rest (range))
+                                                   cards
+                                                   keys
+                                                   (view/->occurrence-keys keys))]
+            [:div.user-card-list-item {:key                react-key
+                                       :data-card-id       key
+                                       :data-card-position position}
              (try
                [card-shell db card
                 [error-boundary
@@ -89,7 +98,11 @@
        [:div.system-card-list
         (try
           (let [system-cards @db-system-cards]
-            (for [system-card system-cards]
+            ;; a system card has an id from the server, such as "backlinks";
+            ;; the page name keeps the card of one page apart from the card
+            ;; of the next
+            (for [system-card system-cards
+                  :let [key (str current-page "/" (get system-card "id"))]]
               [:div.system-card-list-item {:key key}
                [card-shell db system-card
                 [error-boundary

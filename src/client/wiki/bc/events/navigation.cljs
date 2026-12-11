@@ -7,15 +7,19 @@
 (defn <notify-navigating
   "Requests navigation to page-name, at the git revision rev when given
    (nil for the live page); the returned promise-chan delivers the
-   outcome."
+   transport result."
   ([page-name rev]
    (let [out-chan (a/promise-chan)]
-     (a/put! navigating$ {:page-name page-name
+     (a/put! navigating$ {:action    :load
+                          :page-name page-name
                           :rev       rev
                           :out-chan  out-chan})
      out-chan))
   ([page-name]
    (<notify-navigating page-name nil)))
+
+(defn notify-cancel-load []
+  (a/put! navigating$ {:action :cancel}))
 
 (defn create-navigating$
   ([to-chan]

@@ -20,8 +20,12 @@
    async/create-switching-channel: each event's response is delivered to its
    out-chan; a superseded event's out-chan is closed instead.
 
+   Supply cancel? to recognize a cancellation without a replacement, and
+   on-supersede! to resolve a superseded event explicitly.
+
    start-request: event -> {:response$ <promise-chan> :abort! <fn>}"
-  [source$ start-request]
+  [source$ start-request & {:keys [cancel? on-supersede!]
+                            :or {on-supersede! close-superseded!}}]
   (-> source$
-      (async/create-switching-channel start-request :on-supersede! close-superseded!)
+      (async/create-switching-channel start-request :cancel? cancel? :on-supersede! on-supersede!)
       (route-responses!)))

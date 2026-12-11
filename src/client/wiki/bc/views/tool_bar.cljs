@@ -2,18 +2,17 @@
   (:require [clojure.string :as s]
             [cljs.core.async :as a]
             [reagent.core :as r]
-            [wiki.bc.events.editing :as e-editing]
+            [wiki.bc.navigation :as nav]
             [wiki.bc.jobs :as jobs]
             [wiki.bc.mode :as mode]
             [wiki.bc.page :as page]
             [wiki.bc.revision :as revision]
-            [wiki.bc.transcript :as transcript]))
+            [wiki.bc.transcript :as transcript]
+            [wiki.bc.views.page-menu :refer [page-menu]]))
 
 (defn- on-edit-click [db]
-  (a/go
-    (when-let [response (a/<! (e-editing/<notify-global-editing-starting))]
-      (when (= response :ok)
-        (swap! db assoc :mode :editing)))))
+  (nav/<enter-view! #(and (mode/viewing? db) (not (revision/snapshot? db)))
+                    #(page/enter-edit-mode! db)))
 
 (defn- on-send-transcript-click [db page-name]
   (when (and (not (s/blank? page-name)) (seq (:transcript @db)))
@@ -37,9 +36,7 @@
            [:div
             [:span.button-container
              [:button.big-btn.big-btn-left
-              {:on-click (fn []
-                           (mode/set-view-mode! db)
-                           (page/cancel-editing! db))}
+              {:on-click (fn [] (nav/<enter-view! #(page/cancel-editing! db)))}
               [:span {:class [:material-symbols-sharp :clickable]} "close"]]
              [:button.big-btn.big-btn-right
               {:on-click (fn []
@@ -51,16 +48,19 @@
            (let [git-enabled? @rx-git-enabled?
                  snapshot? (some? @rx-revision)
                  revisions-open? @rx-revisions-open?]
+             ;; the live page has its main action, Edit, and the menu of the
+             ;; other page actions; a snapshot has its own three buttons
              [:span.button-container
               (when-not snapshot?
-                [:button.big-btn
-                 {:class    (when git-enabled? "big-btn-left")
-                  :title    "Edit"
+                [:button.big-btn.big-btn-left
+                 {:title    "Edit"
                   :on-click (fn [] (on-edit-click db))}
                  [:span {:class [:material-symbols-sharp :clickable]} "edit"]])
-              (when git-enabled?
+              (when-not snapshot?
+                [page-menu db])
+              (when (and git-enabled? snapshot?)
                 [:button.big-btn
-                 {:class    [(if snapshot? "big-btn-left" "big-btn-right")
+                 {:class    ["big-btn-left"
                              (when revisions-open? "pressed")]
                   :title    "Revisions"
                   :on-click (fn [] (revision/toggle-revision-list! db))}

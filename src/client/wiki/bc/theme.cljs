@@ -87,8 +87,11 @@
   (set-active-theme-class! synthwave84-mode-class-name)
   (apply-dark-highlight!))
 
-(defn toggle-app-theme [db]
-  (let [theme (:theme @db)]
+(defn toggle-app-theme
+  "Applies the theme to the document. `db-or-theme` is the app-db or a
+   cursor on its theme."
+  [db-or-theme]
+  (let [theme (theme-value db-or-theme)]
     (cond
       (= :synthwave84 theme) (apply-synthwave84-mode)
       (= :light theme) (apply-light-mode)

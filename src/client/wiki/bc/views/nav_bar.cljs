@@ -10,9 +10,10 @@
             ["ace-builds/src-min-noconflict/theme-cloud9_night"]
             ["ace-builds/src-min-noconflict/theme-tomorrow_night_eighties"]
             [wiki.bc.ace.core :as ace-core]
+            [wiki.bc.deck :as deck]
             [wiki.bc.events.searching :as e-searching]
-            [wiki.bc.events.transcript :as transcript-events]
             [wiki.bc.highlight :as highlight]
+            [wiki.bc.keyboard :as keyboard]
             [wiki.bc.navigation :as nav]
             [wiki.bc.transcript :as transcript]
             [wiki.bc.views.app-menu :refer [app-menu]]
@@ -57,7 +58,7 @@
     (transcript/prepend-transcript! db
                                     (str "Searching for " query)
                                     (search-results-hiccup query name-matches text-matches))
-    (transcript-events/<notify-transcript-navigating db)))
+    (nav/<enter-transcript! db)))
 
 (defn- search-text-async! [db query-text]
   (let [cleaned-query (-> (or query-text "")
@@ -95,11 +96,11 @@
     (try
       (let [result (sci/eval-string code)]
         (transcript/prepend-transcript! db code (str result))
-        (transcript-events/<notify-transcript-navigating db))
+        (nav/<enter-transcript! db))
       (catch :default e
         (js/console.error "Eval error:" e)
         (transcript/prepend-transcript! db code (str "Error: " (.-message e)))
-        (transcript-events/<notify-transcript-navigating db)))
+        (nav/<enter-transcript! db)))
     ;; Clear both inputs
     (swap! local-db assoc :input-value nil)
     (when-let [editor (:quake-editor @local-db)]
@@ -118,7 +119,7 @@
 
 (defn- on-transcript-click [db e]
   (.preventDefault e)
-  (transcript-events/<notify-transcript-navigating db))
+  (nav/<enter-transcript! db))
 
 ;; endregion
 
@@ -374,15 +375,6 @@
 
 ;; endregion
 
-(defn- editable-target? [target]
-  (when target
-    (let [tag (.-tagName target)]
-      (or (= tag "INPUT")
-          (= tag "TEXTAREA")
-          (= tag "SELECT")
-          (.-isContentEditable target)
-          (and (.-closest target) (.closest target ".ace_editor"))))))
-
 (defn- quake-active? [!quake-mode-cursor]
   (when-let [cursor @!quake-mode-cursor]
     @cursor))
@@ -419,7 +411,7 @@
 
 ;; endregion
 
-(defn nav-bar [_db _db-nav-links _db-quake-mode?]
+(defn nav-bar [db _db-nav-links _db-quake-mode?]
   (let [local-db (r/atom {:input-value nil
                           :suggestions []
                           :autocomplete-visible? false
@@ -431,6 +423,10 @@
         !long-press-fired? (clojure.core/atom false)
         global-keydown-handler (fn [e]
                                  (cond
+                                   ;; the nav bar is hidden in presentation mode
+                                   (deck/presenting? db)
+                                   nil
+
                                    (and (.-ctrlKey e)
                                         (= (.-code e) "Backquote"))
                                    (do (.preventDefault e)
@@ -444,7 +440,7 @@
                                         (not (.-ctrlKey e))
                                         (not (.-altKey e))
                                         (not (.-metaKey e))
-                                        (not (editable-target? (.-target e))))
+                                        (not (keyboard/editable-target? (.-target e))))
                                    (do (.preventDefault e)
                                        (if (quake-active? !quake-mode-cursor)
                                          (focus-quake-editor! local-db)

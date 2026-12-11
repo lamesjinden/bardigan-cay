@@ -2,7 +2,7 @@
   (:require [clojure.core.async :as a]
             [reagent.core :as r]
             [wiki.bc.ace :as ace]
-            [wiki.bc.events.editing :as editing-events]
+            [wiki.bc.events.view :as e-view]
             [wiki.bc.keyboard :as keyboard]
             [wiki.bc.navigation :as nav]
             [wiki.bc.page :as page]
@@ -36,18 +36,12 @@
              control?)
         (editor-on-key-s-press db saved$ e)))))
 
-(defn- editor-on-escape-press [db]
-  (a/go
-    (when-let [response (a/<! (editing-events/<notify-global-editing-ending))]
-      (when (= response :ok)
-        (nav/<reload-page! db)))))
-
 (defn editor-on-key-up [db e]
   ;; note - escape doesn't fire for key-press, only key-up
   (when (= (-> @db :mode) :editing)
     (let [key-code (.-keyCode e)]
       (when (= key-code keyboard/key-escape-code)
-        (editor-on-escape-press db)))))
+        (nav/<reload-page! db)))))
 
 (defn- theme-tracker [db]
   (ace/set-theme! (:editor @db) (ace/pick-ace-theme db)))
@@ -62,13 +56,14 @@
         !edit-box-container (clojure.core/atom nil)
         track-theme (r/track! (partial theme-tracker db))
         local-db (r/atom {:editor-configured? false})
+        id (random-uuid)
         saved$ (a/chan (a/sliding-buffer 1))]
     (reagent.core/create-class
      {:component-did-mount    (fn []
                                 (a/go
                                   (let [db-theme (:theme @db)
                                         source-data @db-raw
-                                        setup-editor-chan (ace/<setup-global-editor db-theme source-data saved$ @!editor-element @!edit-box-container)
+                                        setup-editor-chan (ace/<setup-editor db-theme source-data id saved$ @!editor-element @!edit-box-container)
                                         ace-instance (a/<! setup-editor-chan)]
                                     (swap! db assoc :editor ace-instance)
                                     (theme-tracker db)
@@ -77,7 +72,7 @@
                                 (destroy-editor db)
                                 (r/dispose! track-theme)
                                 (a/close! saved$)
-                                (editing-events/notify-global-editing-end))
+                                (e-view/notify-draft-clean id))
       :reagent-render         (fn [] [:div.edit-box-container {:ref   (fn [element] (reset! !edit-box-container element))
                                                                :class (when (:editor-configured? @local-db) "configured")}
                                       [paste-bar db]

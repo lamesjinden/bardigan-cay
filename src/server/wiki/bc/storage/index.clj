@@ -27,6 +27,7 @@
             [datalevin.analyzer :as analyzer]
             [taoensso.timbre :refer [warn]]
             [wiki.bc.cards.parsing :as parsing]
+            [wiki.bc.common :as common]
             [wiki.bc.storage.card-text :as card-text]
             [wiki.bc.storage.page-body :as page-body]
             [wiki.bc.storage.reconcile :as reconcile])
@@ -103,9 +104,15 @@
 ;; sub-databases ("bc-cards/...") in the shared env.
 (def ^:private card-search-domain "bc-cards")
 
-;; same extraction the facts-db has always used: raw text, no card parsing
+;; The index records a link for each wiki link that the renderer renders
+;; as a link, and for no other text: the two use one matcher. Bracketed
+;; text that is not a link stays out, such as a link with an empty card
+;; address ([[Page#]]) or a nested vector in Clojure code ([[1 2] [3 4]]).
+;; A link can also give a card and its own text ([[Page#card|text]]); the
+;; index records the page only, and a link to a card on the same page
+;; ([[#card]]) is not a link to a page
 (defn extract-links [body]
-  (map second (re-seq #"\[\[(.+?)\]\]" body)))
+  (common/wiki-link-pages body))
 
 ;; lives here rather than in the scheduling packager because the marker is
 ;; part of the indexing contract: cards containing it are flagged

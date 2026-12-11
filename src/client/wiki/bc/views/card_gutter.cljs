@@ -3,20 +3,16 @@
             [clojure.string :as str]
             [reagent.core :as r]
             [wiki.bc.card :as cards]
+            [wiki.bc.deck :as deck]
             [wiki.bc.events.cards :as e-cards]
+            [wiki.bc.events.view :as e-view]
             [wiki.bc.events.rendering :as e-rendering]
+            [wiki.bc.location :as location]
+            [wiki.bc.mode :as mode]
             [wiki.bc.navigation :as nav]
             [wiki.bc.revision :as revision]
             [wiki.bc.view :as view]
             [wiki.bc.views.autocomplete-input :refer [autocomplete-input]]))
-
-(defn clip-hash [from-page card]
-  (let [hash-or-id (cards/->hash-or-id card)]
-    (view/send-to-clipboard
-     (str "----
-{:card/type :transclude
- :from \"" from-page "\"
- :ids [\"" hash-or-id "\"]}\n"))))
 
 (defn- <card-send-to-page! [db card new-page-name]
   (let [page-name (-> @db :current-page)
@@ -28,21 +24,24 @@
         (nav/<navigate! db new-page-name)))))
 
 (defn- <card-reorder! [db card direction]
-  (let [page-name (-> @db :current-page)
+  (let [page-name (:current-page @db)
+        submit! (e-view/notify-request-effects)
+        page-load (:page-load @db)
         hash (if-let [transcluded (get card "transcluded")]
                (get transcluded "hash")
                (get card "hash"))]
     (a/go
-      ;; rapid reorders all execute server-side (superseding only aborts the
-      ;; client side), so the newest response reflects every applied reorder -
-      ;; one reload, scrolled to the last-touched card
-      (when-let [response (a/<! (e-cards/<notify-reorder-card page-name hash direction))]
-        ;; reload the page content
-        (nav/load-page-response db response)
-        ;; wait for the next render of the parent component
-        (a/<! (e-rendering/<notify-scroll-into-view page-name hash))
-        ;; request that the newly rendered parent component be scrolled into view
-        (cards/scroll-card-into-view card page-name)))))
+      (let [response (a/<! (e-cards/<notify-reorder-card page-name hash direction))]
+        ;; A fragment move or declined navigation can keep this card list
+        ;; alive. Apply its reorder without replacing a newer page or view.
+        (when (and (:isSuccess response)
+                   (= page-load (:page-load @db))
+                   (= page-name (:current-page @db))
+                   (mode/viewing? db)
+                   (not (deck/presenting? db)))
+          (nav/load-page! db (js/JSON.parse (:body response)))
+          (a/<! (e-rendering/<notify-scroll-into-view page-name hash))
+          (submit! #(cards/scroll-card-into-view card page-name)))))))
 
 (defn- toggle! [local-db]
   (if (= (-> @local-db :toggle) "none")
@@ -94,6 +93,31 @@
      {:on-click (fn [] (on-navigate-clicked db local-db card))}
      [:span {:class [:material-symbols-sharp :clickable]} "navigate_next"]]]])
 
+;; region card details
+
+;; the browser shows the title of the button as its tooltip
+(defn- ->details-text [card]
+  (->> [["id" (get card "id")]
+        ["source" (get card "source_type")]
+        ["render" (get card "render_type")]
+        (when-let [source-page (get-in card ["transcluded" "source-page"])]
+          ["page" source-page])
+        ["hash" (get card "hash")]]
+       (remove nil?)
+       (map (fn [[label value]] (str label ": " value)))
+       (str/join "\n")))
+
+(defn- info-button
+  "Shows the details of the card as its tooltip. A click copies the hash of
+   the card."
+  [card]
+  [:button.big-btn.info-button
+   {:title    (->details-text card)
+    :on-click (fn [] (view/send-to-clipboard (cards/->hash card)))}
+   [:span {:class [:material-symbols-sharp :clickable]} "info"]])
+
+;; endregion
+
 (defn card-gutter [_db _card]
   (let [local-db (r/atom {:toggle "none"
                           :input-value nil
@@ -115,33 +139,30 @@
            (if (= (-> @local-db :toggle) "none")
              [:span {:class [:material-symbols-sharp :clickable]} "expand_circle_down"]
              [:span {:class [:material-symbols-sharp :clickable]} "expand_circle_up"])]]
+         ;; the open gutter is one row. A card that the user can change has
+         ;; the actions: send it to a page, move it to the top or the bottom
+         ;; of the page (one group), and start the deck of the page that
+         ;; shows at this card. Each card has the details button at the end
          (when-not (= "none" (:toggle @local-db))
            [:div.card-gutter-inner
-            [:div.details-container
-             [:div.details-pair
-              [:div.details-label "id:"]
-              [:div.details-value (get card "id")]]
-             [:div.details-pair.right
-              [:div.details-label "source:"]
-              [:div.details-value (get card "source_type")]]
-             [:div.details-pair
-              [:div.details-label "hash:"]
-              [:div.details-value.clickable {:on-click (fn [] (clip-hash (-> @db :current-page) card))}
-               (get card "hash")]]
-             [:div.details-pair.right
-              [:div.details-label "render:"]
-              [:div.details-value (get card "render_type")]]
-             (when-let [source-page (get-in card ["transcluded" "source-page"])]
-               [:div.details-pair
-                [:div.details-label "page"]
-                [:div.details-value source-page]])]
-            (when (and (get card "user_authored?")
-                       (not snapshot?))
-              [:div.card-gutter-toolbar
-               [:button.big-btn.reorder-top-button {:class    [:material-symbols-sharp :clickable]
-                                                    :on-click (fn [] (<card-reorder! db card "start"))}
-                "low_priority"]
-               [send-elsewhere-input db local-db card]
-               [:button.big-btn.reorder-bottom-button {:class    [:material-symbols-sharp :clickable]
-                                                       :on-click (fn [] (<card-reorder! db card "end"))}
-                "low_priority"]])])]))))
+            [:div.card-gutter-toolbar
+             (when (and (get card "user_authored?")
+                        (not snapshot?))
+               [:<>
+                [send-elsewhere-input db local-db card]
+                [:span.button-container
+                 [:button.big-btn.big-btn-left.reorder-top-button
+                  {:title    "Move to the top"
+                   :on-click (fn [] (<card-reorder! db card "start"))}
+                  [:span {:class [:material-symbols-sharp :clickable]} "low_priority"]]
+                 [:button.big-btn.big-btn-right.reorder-bottom-button
+                  {:title    "Move to the bottom"
+                   :on-click (fn [] (<card-reorder! db card "end"))}
+                  [:span {:class [:material-symbols-sharp :clickable]} "low_priority"]]]
+                (when (and (deck/available? db)
+                           (some? (deck/card->index db card)))
+                  [:button.big-btn.present-button
+                   {:title    "Present from this card"
+                    :on-click (fn [] (location/<present-from! db card))}
+                   [:span {:class [:material-symbols-sharp :clickable]} "slideshow"]])])
+             [info-button card]]])]))))

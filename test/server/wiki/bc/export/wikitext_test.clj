@@ -89,7 +89,17 @@
            (wikitext/md->wikitext "[[HelloWorld|hello there]]"))))
   (testing "aliased wiki link inside inline code is not swapped"
     (is (= "`[[HelloWorld|hello]]`"
-           (wikitext/md->wikitext "`[[HelloWorld|hello]]`")))))
+           (wikitext/md->wikitext "`[[HelloWorld|hello]]`"))))
+  (testing "a link to a card keeps its text and names the page"
+    (is (= "[[Todo#next-steps|Todo]]"
+           (wikitext/md->wikitext "[[Todo#next-steps]]")))
+    (is (= "[[the plan|Todo]]"
+           (wikitext/md->wikitext "[[Todo#next-steps|the plan]]"))))
+  (testing "a link to a card on the same page becomes its text"
+    (is (= "see #next-steps"
+           (wikitext/md->wikitext "see [[#next-steps]]")))
+    (is (= "see the plan"
+           (wikitext/md->wikitext "see [[#next-steps|the plan]]")))))
 
 (deftest gfm-tables
   (is (= "|a|b|h\n|1|2|\n|3|4|"

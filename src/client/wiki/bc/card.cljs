@@ -16,6 +16,21 @@
           data (.getAttribute tag "data")]
       data)))
 
+(defn wikilink-address
+  "The address of the card that a clicked wiki link names, nil for a link
+   to a page."
+  [e]
+  (when (has-link-target? e)
+    (.getAttribute (.-target e) "data-card")))
+
+(defn cardlink-address
+  "The address of the card that a clicked link to a card on the same page
+   names, nil for each other click target."
+  [e]
+  (let [tag (.-target e)]
+    (when (some-> tag .-classList (.contains "cardlink"))
+      (.getAttribute tag "data-card"))))
+
 (defn ->hash [card]
   (get card "hash"))
 
@@ -104,9 +119,6 @@
 
 (defn ->user-authored? [card]
   (get card "user_authored?"))
-
-(defn ->hash-or-id [card]
-  (or (->card-id card) (->hash card)))
 
 (defn replace-async! [db card new-body]
   (if-let [{:strs [source-page]} (->transcluded-data card)]
