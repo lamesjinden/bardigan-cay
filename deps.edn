@@ -42,7 +42,9 @@
                  "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
                  "--enable-native-access=ALL-UNNAMED"]
    :extra-deps  {org.clojure/clojure                {:mvn/version "1.12.8"}
-                 datalevin/datalevin      {:mvn/version "1.2.11"}
+                 ;; BC uses an embedded index. JRaft provides Datalevin's high-availability mode.
+                 datalevin/datalevin      {:mvn/version "1.2.11"
+                                           :exclusions [com.alipay.sofa/jraft-core]}
                  io.github.lamesjinden/JobServer {:git/sha "65c71bb94b4645c54c6d6edc4fe593642a6f4d55"}
                  ;; required at runtime by JobServer's spec/fspec validation
                  org.clojure/test.check   {:mvn/version "1.1.3"}
