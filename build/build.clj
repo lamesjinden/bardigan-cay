@@ -26,6 +26,14 @@
                             :aliases [:server]}))
 (def uber-file (format "target/%s-%s.jar" artifact-name version))
 
+(def ^:private native-exclusions
+  ;; Match the architecture component in each dependency's native resource layout.
+  ;; Keep x86-64 on every OS, including when the build runs on a different host.
+  (let [other-arch "(?!(?:amd64|x86[-_]64)/)[^/]+"]
+    [(str "datalevin/dtlvnative/[a-z0-9]+-" other-arch "/.*")
+     (str "com/sun/jna/[a-z0-9]+-" other-arch "/(?:lib)?jnidispatch\\..+")
+     (str "[^/]+/" other-arch "/libzstd-jni-.*")]))
+
 (defn uber [_]
   (b/copy-dir {:src-dirs   ["src" "resources"]
                :target-dir class-dir})
@@ -45,6 +53,7 @@
   (b/uber {:class-dir class-dir
            :uber-file uber-file
            :basis     basis
+           :exclude   native-exclusions
            :main      'wiki.bc.app
            :manifest  {"Implementation-Title"   artifact-name
                        "Implementation-Version" version
