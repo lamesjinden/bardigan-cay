@@ -130,7 +130,8 @@
                              'set-display-block set-display-block
                              'set-display-none set-display-none
                              'bind-ratom bind-ratom}
-                  'r {'atom r/atom}}}))
+                  'r {'atom r/atom
+                      'create-class r/create-class}}}))
 
 (defn create-sci-opts [state root-element-ref sci-opts-ref]
   (-> base-sci-opts
@@ -252,9 +253,15 @@
 
 (defn workspace [db {:strs [hash source_type source_data] :as card}]
   (let [card-configuration (or (cards/->card-configuration card) {})
+        ;; each flag shows or hides one part of the workspace interface
+        visibility-buttons-visible? (get card-configuration :visibility-buttons-visibility true)
+        workspace-buttons-visible? (get card-configuration :workspace-buttons-visibility true)
+        code-heading-visible? (get card-configuration :code-heading-visibility true)
+        result-heading-visible? (get card-configuration :result-heading-visibility true)
+        raw-heading-visible? (get card-configuration :raw-heading-visibility true)
         local-db (r/atom {:card             card
                           :calc             []
-                          :calc-toggle      (get card-configuration :calc-visibility false)
+                          :calc-toggle      (get card-configuration :raw-visibility false)
                           :code             source_data
                           :code-editor-size (get card-configuration :editor-size :small)
                           :code-toggle      (get card-configuration :code-visibility true)
@@ -289,65 +296,76 @@
                                 [:div.workspace {:ref (fn [element] (reset! root-element-ref element))
                                                  :on-key-down     (fn [e] (workspace-editor-on-key-down db local-db e))
                                                  :tab-index -1}
-                                 [:div.workspace-header-container
-                                  [:h3 (if-let [title (:title @local-db)] title "")]
-                                  [:div.workspace-header-button-container
-                                   [:div.visibility-buttons
-                                    [:button.big-btn.big-btn-left {:class    (when (-> @local-db :code-toggle) "pressed")
-                                                                   :on-click (fn [] (toggle-code! local-db))
-                                                                   :on-double-click (fn [e] (.stopPropagation e))}
-                                     "CODE"]
-                                    [:button.big-btn.big-btn-middle {:class    (when (-> @local-db :result-toggle) "pressed")
-                                                                     :on-click (fn [] (toggle-result! local-db))
-                                                                     :on-double-click (fn [e] (.stopPropagation e))}
-                                     "RESULT"]
-                                    [:button.big-btn.big-btn-right {:class    (when (-> @local-db :calc-toggle) "pressed")
-                                                                    :on-click (fn [] (toggle-calc! local-db))
-                                                                    :on-double-click (fn [e] (.stopPropagation e))}
-                                     "RAW"]]
-
-                                   [:button.rotate-button.big-btn {:on-click (fn [] (toggle-layout! local-db))
-                                                                   :on-double-click (fn [e] (.stopPropagation e))}
-                                    [:span {:class [:material-symbols-sharp :clickable]} (if (= :vertical (:layout @local-db))
-                                                                                           "vertical_split"
-                                                                                           "horizontal_split")]]]]
+                                 ;; a row is not rendered when everything in the row is hidden
+                                 (when (or visibility-buttons-visible?
+                                           (:title @local-db))
+                                   [:div.workspace-header-container
+                                    [:h3 (if-let [title (:title @local-db)] title "")]
+                                   (when visibility-buttons-visible?
+                                     [:div.workspace-header-button-container
+                                      [:div.visibility-buttons
+                                       [:button.big-btn.big-btn-left {:class    (when (-> @local-db :code-toggle) "pressed")
+                                                                      :on-click (fn [] (toggle-code! local-db))
+                                                                      :on-double-click (fn [e] (.stopPropagation e))}
+                                        "CODE"]
+                                       [:button.big-btn.big-btn-middle {:class    (when (-> @local-db :result-toggle) "pressed")
+                                                                        :on-click (fn [] (toggle-result! local-db))
+                                                                        :on-double-click (fn [e] (.stopPropagation e))}
+                                        "RESULT"]
+                                       [:button.big-btn.big-btn-right {:class    (when (-> @local-db :calc-toggle) "pressed")
+                                                                       :on-click (fn [] (toggle-calc! local-db))
+                                                                       :on-double-click (fn [e] (.stopPropagation e))}
+                                        "RAW"]]
+   
+                                      [:button.rotate-button.big-btn {:on-click (fn [] (toggle-layout! local-db))
+                                                                      :on-double-click (fn [e] (.stopPropagation e))}
+                                       [:span {:class [:material-symbols-sharp :clickable]} (if (= :vertical (:layout @local-db))
+                                                                                              "vertical_split"
+                                                                                              "horizontal_split")]]])])
                                  [:div.workspace-section-container {:class (if (= :vertical (:layout @local-db))
                                                                              "vertical"
                                                                              "horizontal")}
                                   ;; visibility controlled by style.display instead of 'when because the editor control needs to be initialized when (re)created
                                   [:div.code-section.workspace-padding {:style {:display (->display (-> @local-db :code-toggle))}}
-                                   [:div.code-section-header-container
-                                    [:h4 "Code"]
-                                    [:div.workspace-buttons
-                                     [:button.big-btn.big-btn-left.lambda-button {:on-click (fn [] (eval-from-editor local-db sci-opts))
-                                                                                  :on-double-click (fn [e] (.stopPropagation e))}
-                                      [:span {:class [:material-symbols-sharp :clickable]} "λ"]]
-                                     (when-not (revision/snapshot? db)
-                                       [:button.big-btn.big-btn-middle {:on-click (fn [] (on-save-clicked db local-db))
-                                                                        :on-double-click (fn [e] (.stopPropagation e))}
-                                        [:span {:class [:material-symbols-sharp :clickable]} "save"]])
-                                     [:button.big-btn.big-btn-right {:on-click (fn [] (format-workspace local-db))
-                                                                     :on-double-click (fn [e] (.stopPropagation e))}
-                                      [:span {:class [:material-symbols-sharp :clickable]} "format_align_justify"]]
-                                     [:button.big-btn {:on-click (fn [] (resize-editor! db local-db))
-                                                       :on-double-click (fn [e] (.stopPropagation e))}
-                                      [:span {:class [:material-symbols-sharp :clickable]} "expand"]]]]
+                                   (when (or code-heading-visible?
+                                             workspace-buttons-visible?)
+                                     [:div.code-section-header-container
+                                      (when code-heading-visible?
+                                        [:h4 "Code"])
+                                      (when workspace-buttons-visible?
+                                        [:div.workspace-buttons
+                                         [:button.big-btn.big-btn-left.lambda-button {:on-click (fn [] (eval-from-editor local-db sci-opts))
+                                                                                      :on-double-click (fn [e] (.stopPropagation e))}
+                                          [:span {:class [:material-symbols-sharp :clickable]} "λ"]]
+                                         (when-not (revision/snapshot? db)
+                                           [:button.big-btn.big-btn-middle {:on-click (fn [] (on-save-clicked db local-db))
+                                                                            :on-double-click (fn [e] (.stopPropagation e))}
+                                            [:span {:class [:material-symbols-sharp :clickable]} "save"]])
+                                         [:button.big-btn.big-btn-right {:on-click (fn [] (format-workspace local-db))
+                                                                         :on-double-click (fn [e] (.stopPropagation e))}
+                                          [:span {:class [:material-symbols-sharp :clickable]} "format_align_justify"]]
+                                         [:button.big-btn {:on-click (fn [] (resize-editor! db local-db))
+                                                           :on-double-click (fn [e] (.stopPropagation e))}
+                                          [:span {:class [:material-symbols-sharp :clickable]} "expand"]]])])
                                    [:div.workspace-editor {:ref             (fn [element] (reset! editor-element-ref element))
                                                            :on-double-click (fn [e] (.stopPropagation e))}
                                     (str/trim (-> @local-db :code))]]
 
                                   (when (:result-toggle @local-db)
                                     [:div.result-section {:on-double-click (fn [e] (.stopPropagation e))}
-                                     [:div.result-section-header-container
-                                      (if (and (:dirty? @local-db)
-                                               (not (revision/snapshot? db)))
-                                        [:<>
-                                         [:h4.dirty "Result"]
-                                         [:div.workspace-buttons
-                                          [:button.big-btn {:on-click (fn [] (on-save-clicked db local-db))
-                                                            :on-double-click (fn [e] (.stopPropagation e))}
-                                           [:span {:class [:material-symbols-sharp :clickable]} "save"]]]]
-                                        [:h4 "Result"])]
+                                     (let [dirty? (and (:dirty? @local-db)
+                                                       (not (revision/snapshot? db)))
+                                           dirty-save-visible? (and dirty? workspace-buttons-visible?)]
+                                       (when (or result-heading-visible?
+                                                 dirty-save-visible?)
+                                         [:div.result-section-header-container
+                                          (when result-heading-visible?
+                                            [:h4 {:class (when dirty? "dirty")} "Result"])
+                                          (when dirty-save-visible?
+                                            [:div.workspace-buttons
+                                             [:button.big-btn {:on-click (fn [] (on-save-clicked db local-db))
+                                                               :on-double-click (fn [e] (.stopPropagation e))}
+                                              [:span {:class [:material-symbols-sharp :clickable]} "save"]]])]))
                                      [:output
                                       (let [result (-> @local-db :result)]
                                         (cond
@@ -371,7 +389,8 @@
                                           (str result)))]])]
                                  (when (:calc-toggle @local-db)
                                    [:div.calculated-section
-                                    [:h4 "RAW"]
+                                    (when raw-heading-visible?
+                                      [:h4 "RAW"])
                                     [:pre {:style {:white-space "pre-wrap"}}
                                      (with-out-str (pprint (str (-> @local-db :calc))))]])])})))
 

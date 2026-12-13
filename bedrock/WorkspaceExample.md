@@ -48,8 +48,42 @@ The following configuration options are supported:
 * `:layout` - [:horizontal | :vertical] - causes the layout of the workspace sections to be vertically stacked or side-by-side
 * `:code-visibility` [true | false] - causes the 'code' section of the workspace to be visible or hidden
 * `:result-visibility` [true | false] - causes the 'result' section of the workspace to be visible or hidden
+* `:raw-visibility` [true | false] - causes the 'raw' section of the workspace to be visible or hidden (default: hidden)
 * `:editor-size` [:small | :medium | :large] - controls the default editor height (respectively: 25 lines, 50 lines, all lines)
 * `:workspace/title` [string] - causes the workspace header to display a title element
+
+#### Button and Heading Visibility (experimental)
+
+The following options show or hide the buttons and the headings of a Workspace. Each option defaults to `true`.
+
+* `:visibility-buttons-visibility` [true | false] - shows or hides the CODE / RESULT / RAW buttons and the layout button
+* `:workspace-buttons-visibility` [true | false] - shows or hides the evaluate, save, format, and resize buttons of the 'code' section, and the save button of the 'result' section
+* `:code-heading-visibility` [true | false] - shows or hides the heading of the 'code' section
+* `:result-heading-visibility` [true | false] - shows or hides the heading of the 'result' section
+* `:raw-heading-visibility` [true | false] - shows or hides the heading of the 'raw' section
+
+A row of the Workspace disappears when everything in the row is hidden. The title row stays when `:workspace/title` is set.
+
+Note that these options do not change `:eval-on-load`. A Workspace with no visible evaluate button shows a result only when `:eval-on-load` is `true`.
+
+To display only the result of a Workspace, hide the 'code' section and set the five options to `false`. The Workspace below uses this configuration. Edit the page to see its source.
+
+----
+
+:workspace
+
+{:eval-on-load true
+ :code-visibility false
+ :visibility-buttons-visibility false
+ :workspace-buttons-visibility false
+ :code-heading-visibility false
+ :result-heading-visibility false
+ :raw-heading-visibility false}
+
+;; Only the result of this Workspace is visible.
+[:div
+ [:ul
+  (map (fn [x] [:li (str x " squared is " (* x x))]) (range 1 6))]]
 
 ----
 
@@ -79,6 +113,7 @@ In addition to the default SCI execution environment, the following functions ar
 * `view/graph` - (experimental) - exposes the `graph` component (that underlies `:graph` cards); intended to be used with hiccup literal with 2 additional parameters: the `data` parameter, followed by the `layout` parameter.
 * `cb/update-card` - (experimental) - accepts a clojure map where keys represent the names of symbols within the containing workspace; for each pair in the map parameter, attempts to locate a top-level symbol named by the pair; if found, replaces the symbol's value provided by the pair. An optional keyword-arg, :with-eval, can be provided. When `true` (default), the updated workspace code will be evaluated; when `false` the updated workspace code is not evaluated.
 * `r/atom` - (experimental) - exposes `reagent.core/atom` to the execution environment
+* `r/create-class` - (experimental) - exposes `reagent.core/create-class` to the execution environment; use it to write a Form 3 reagent component
 
 ----
 
