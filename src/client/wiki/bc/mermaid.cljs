@@ -37,14 +37,26 @@
     {:container container
      :source source}))
 
-(defn mount-diagrams!
-  "Render each `pre > code.mermaid` element as a diagram, re-rendering
-  whenever the theme cursor changes. Returns a dispose fn."
-  [rx-theme code-elements]
-  (let [prepareds (mapv prepare-element! code-elements)
-        track-theme (r/track! (fn []
+(defn- track-renders!
+  "Render each prepared diagram, re-rendering whenever the theme cursor
+  changes. Returns a dispose fn."
+  [rx-theme prepareds]
+  (let [track-theme (r/track! (fn []
                                 (let [theme-value @rx-theme]
                                   (doseq [{:keys [container source]} prepareds]
                                     (render-into! theme-value container source)))))]
     (fn []
       (r/dispose! track-theme))))
+
+(defn mount-diagrams!
+  "Render each `pre > code.mermaid` element as a diagram, re-rendering
+  whenever the theme cursor changes. Returns a dispose fn."
+  [rx-theme code-elements]
+  (track-renders! rx-theme (mapv prepare-element! code-elements)))
+
+(defn mount-source!
+  "Render the diagram source into the container element, re-rendering
+  whenever the theme cursor changes. Returns a dispose fn."
+  [rx-theme container source]
+  (track-renders! rx-theme [{:container container
+                             :source source}]))

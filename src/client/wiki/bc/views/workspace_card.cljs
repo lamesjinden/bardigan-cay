@@ -14,6 +14,7 @@
             [wiki.bc.stats :as stats]
             [wiki.bc.view :refer [->display]]
             [wiki.bc.views.graph :refer [graph]]
+            [wiki.bc.views.mermaid-diagram :refer [mermaid-diagram]]
             [wiki.bc.date-fns :as date-fns])
   (:import [goog.net XhrIo]))
 
@@ -133,11 +134,12 @@
                   'r {'atom r/atom
                       'create-class r/create-class}}}))
 
-(defn create-sci-opts [state root-element-ref sci-opts-ref]
+(defn create-sci-opts [rx-theme state root-element-ref sci-opts-ref]
   (-> base-sci-opts
       (assoc-in [:namespaces 'util 'get-element-by-id] (fn [id] (.querySelector @root-element-ref (str "#" id))))
       (assoc-in [:namespaces 'view] {})
       (assoc-in [:namespaces 'view 'graph] graph)
+      (assoc-in [:namespaces 'view 'mermaid] (fn [source] [mermaid-diagram rx-theme source]))
       (assoc-in [:namespaces 'cb] {})
       (assoc-in [:namespaces 'cb 'update-card] (fn [replacements & {:keys [with-eval]
                                                                     :or   {with-eval true}}]
@@ -277,7 +279,7 @@
         root-element-ref (clojure.core/atom nil)
         editor-element-ref (clojure.core/atom nil)
         sci-opts-ref (clojure.core/atom nil)
-        sci-opts (create-sci-opts local-db root-element-ref sci-opts-ref)
+        sci-opts (create-sci-opts (r/cursor db [:theme]) local-db root-element-ref sci-opts-ref)
         track-theme (r/track! (partial theme-tracker db local-db))]
 
     (reset! sci-opts-ref sci-opts)
