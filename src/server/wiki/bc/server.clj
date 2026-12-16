@@ -5,7 +5,7 @@
             [ring.middleware.json :refer [wrap-json-body wrap-json-response]]
             [selmer.parser]
             [selmer.util]
-            [taoensso.timbre :refer [debug]]
+            [taoensso.timbre :refer [debug info]]
             [job-server.middleware.server :as job-server]
             [wiki.bc.card-server :as card-server]
             [wiki.bc.jobs :as jobs]
@@ -72,11 +72,19 @@
 
 (defn- build-page-index
   "Opens and fully builds an index over page-store, closing the fresh
-  scratch directory again if the build fails partway."
+  scratch directory again if the build fails partway. Logs the start
+  and the end of the build, with how long it took: it is the bulk of
+  startup, and it grows with the wiki."
   [page-store]
-  (let [page-index (index/open-index)]
+  (info "Starting index")
+  (let [start (System/nanoTime)
+        page-index (index/open-index)]
     (try
       (index/build! page-index page-store)
+      (info (format "Indexing complete: %d pages in %d ms"
+                    (count (index/page-names page-index))
+                    (quot (- (System/nanoTime) start) 1000000)))
+      page-index
       (catch Throwable t
         (index/close! page-index)
         (throw t)))))
