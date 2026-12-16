@@ -194,12 +194,31 @@
             (util/->html-response))
         (not-found-page-response page-name)))))
 
+(defn- save-conflict-response
+  "409: the page is no longer at the version the save started from.
+  Carries the version the page has now, so the client can save again
+  over it once the user agrees."
+  [page-name version]
+  (-> (json/write-str {:page_name page-name
+                       :version   version})
+      (util/->json-response)
+      (resp/status 409)))
+
+;; :version is the version of the body the edit started from (nil for a
+;; page that did not exist). A request without the key saves
+;; unconditionally.
 (defn handle-api-save [{:keys [card-server] :as request}]
   (let [form-body (-> request :body .bytes slurp edn/read-string)
         page-name (:page form-body)
-        body (:data form-body)]
-    (card-server/write-page-to-file! card-server page-name body)
-    (get-page-response card-server page-name)))
+        body (:data form-body)
+        result (if (contains? form-body :version)
+                 (card-server/save-page! card-server page-name body (:version form-body))
+                 (do
+                   (card-server/write-page-to-file! card-server page-name body)
+                   {:saved? true}))]
+    (if (:saved? result)
+      (get-page-response card-server page-name)
+      (save-conflict-response page-name (:version result)))))
 
 (defn handle-api-append [{:keys [card-server] :as request}]
   (let [form-body (-> request :body .bytes slurp edn/read-string)

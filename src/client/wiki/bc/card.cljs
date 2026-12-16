@@ -67,7 +67,7 @@
       (->card-configuration)
       (:card/id)))
 
-(defn- replace-card [snapshot replaced-hash new-card raw]
+(defn- replace-card [snapshot replaced-hash new-card raw version]
   (if-let [matching-index (->> (:cards snapshot)
                                (map-indexed (fn [i x] (assoc x :display-index i)))
                                (filter (fn [card]
@@ -75,7 +75,7 @@
                                (map (fn [card] (:display-index card)))
                                (first))]
     (-> snapshot
-        (assoc :raw raw)
+        (assoc :raw raw :version version)
         (update-in [:cards matching-index] merge new-card))
     snapshot))
 
@@ -87,8 +87,9 @@
         (let [edn (js->clj json)
               replaced-hash (get edn "replaced-hash")
               new-card (get edn "new-card")
-              raw (get-in edn ["source_page" "body"])]
-          (swap! db replace-card replaced-hash new-card raw))))))
+              raw (get-in edn ["source_page" "body"])
+              version (get-in edn ["source_page" "version"])]
+          (swap! db replace-card replaced-hash new-card raw version))))))
 
 (defn- replace-transcluded-card [snapshot source-page replaced-hash new-card]
   (if-let [matching-index (->> (:cards snapshot)

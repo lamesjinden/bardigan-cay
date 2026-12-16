@@ -131,6 +131,16 @@
            (bit-set 63)
            (bit-clear 62))))))
 
+(defn content-version
+  "The version of a page body: the SHA-256 of its UTF-8 bytes, in hex.
+  Equal bodies have equal versions, so a version stays valid across a
+  server restart and needs no stored state. Not persisted anywhere --
+  unlike hash-it, the algorithm is free to change."
+  [^String body]
+  (let [digest (.digest (MessageDigest/getInstance "SHA-256")
+                        (.getBytes body "UTF-8"))]
+    (format "%064x" (BigInteger. 1 digest))))
+
 (defn package-card [id source-type render-type source-data server-prepared-data render-context]
   {:source_type          source-type
    :render_type          render-type

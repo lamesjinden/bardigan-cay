@@ -46,7 +46,8 @@
                          (e-progress/notify-progress-fail progress-id)
                          (a/put! response$ {:isSuccess  false
                                             :status     (.getStatus target)
-                                            :statusText (.getStatusText target)})))))]
+                                            :statusText (.getStatusText target)
+                                            :body       (.getResponseText target)})))))]
     (e-progress/notify-progress-begin progress-id)
     (let [xhr (.send XhrIo
                      url

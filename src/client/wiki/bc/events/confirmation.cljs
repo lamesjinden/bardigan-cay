@@ -8,12 +8,18 @@
 
 (defn <notify-confirm
   "Returns the answer channel for this dialog. Closing it withdraws the
-   request, including one still waiting to be shown."
-  []
-  (let [out-chan (a/promise-chan)]
-    (a/put! confirmation-request$ {:action   :confirmation-requested
-                                  :out-chan out-chan})
-    out-chan))
+   request, including one still waiting to be shown.
+
+   content replaces the dialog's default question (unsaved changes):
+   {:description [line ...] :ok-label text}."
+  ([]
+   (<notify-confirm nil))
+  ([content]
+   (let [out-chan (a/promise-chan)]
+     (a/put! confirmation-request$ {:action   :confirmation-requested
+                                   :content  content
+                                   :out-chan out-chan})
+     out-chan)))
 
 (defn create-confirmation-request$
   ([to-chan]

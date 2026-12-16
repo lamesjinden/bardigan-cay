@@ -4,10 +4,14 @@
 (defonce ^:private saving-page$ (a/chan))
 (defonce ^:private saving-page-mult$ (a/mult saving-page$))
 
-(defn <notify-save-page [page-name data]
+(defn <notify-save-page
+  "version is the version of the body the edit started from; the server
+   refuses the save (409) when the page is no longer at that version."
+  [page-name data version]
   (let [out-chan (a/promise-chan)]
     (a/put! saving-page$ {:page-name page-name
                           :data      data
+                          :version   version
                           :out-chan  out-chan})
     out-chan))
 

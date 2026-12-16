@@ -48,12 +48,15 @@
    open list stays open while the page stays the same (stepping between
    its revisions) and closes on leaving the page, and likewise the
    source view stays on from snapshot to snapshot;
-   :git-enabled? is whether the server offers revisions at all."
+   :git-enabled? is whether the server offers revisions at all;
+   :version is the version of the :raw body (nil for a page that does
+   not exist yet, and for a snapshot), sent back with a page save."
   [db body]
   (let [edn (js->clj body)
         source-page (get edn "source_page")
         server-prepared-page (get edn "server_prepared_page")
         raw (get source-page "body")
+        version (get source-page "version")
         page-name (get source-page "page_name")
         cards (get server-prepared-page "cards")
         system-cards (get server-prepared-page "system_cards")
@@ -72,6 +75,7 @@
                          :wiki-name wiki-name
                          :start-page-name start-page-name
                          :raw raw
+                         :version version
                          :cards cards
                          :system-cards system-cards
                          :nav-links nav-links

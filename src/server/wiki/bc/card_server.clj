@@ -76,6 +76,33 @@
   (-> (.page-store server-snapshot)
       (.page-exists? page-name)))
 
+(defn page-version
+  "The version of page-name's current body (see util/content-version),
+  nil when the page does not exist. A client sends it back with a save
+  to prove which body its edit started from."
+  [server-snapshot page-name]
+  (when (page-exists? server-snapshot page-name)
+    (util/content-version (pagestore/read-page server-snapshot page-name))))
+
+(defn save-page!
+  "write-page-to-file! for a whole-page save that started from the body
+  with expected-version (nil: the page did not exist). Saves only when
+  that is still the page's version, so an edit made in the meantime --
+  in another tab, by another client, or directly in the file -- is never
+  overwritten unseen. Returns {:saved? true}, or {:saved? false
+  :version v} with the version the page has now."
+  [^Atom card-server page-name body expected-version]
+  (locking write-lock
+    (let [server-snapshot @card-server
+          _ (refresh-page-from-disk! server-snapshot page-name)
+          current-version (page-version server-snapshot page-name)]
+      (if (= expected-version current-version)
+        (do
+          (write-page-to-file! card-server page-name body)
+          {:saved? true})
+        {:saved? false
+         :version current-version}))))
+
 (defn- load->cards
   [server-snapshot page-name]
   (as-> server-snapshot $
@@ -108,9 +135,12 @@
   (let [{:keys [page_name]} arguments
         page-store (.page-store server-snapshot)]
     (if (.page-exists? page-store page_name)
+      (let [body (pagestore/read-page server-snapshot page_name)]
+        {:page_name page_name
+         :body      body
+         :version   (util/content-version body)})
       {:page_name page_name
-       :body      (pagestore/read-page server-snapshot page_name)}
-      {:page_name page_name
+       :version   nil
        :body
        (str "A PAGE CALLED " page_name " DOES NOT EXIST
 Check if the name you typed, or in the link you followed is correct.

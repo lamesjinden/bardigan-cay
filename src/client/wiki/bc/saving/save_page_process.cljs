@@ -2,9 +2,10 @@
   (:require [wiki.bc.http :as http]
             [wiki.bc.request-process :as request-process]))
 
-(defn- start-save-page-request [{:keys [page-name data]}]
-  (http/http-post* "/api/save" (pr-str {:page page-name
-                                        :data data})))
+(defn- start-save-page-request [{:keys [page-name data version]}]
+  (http/http-post* "/api/save" (pr-str {:page    page-name
+                                        :data    data
+                                        :version version})))
 
 (defn <create-save-page-process
   ([saving-page$]

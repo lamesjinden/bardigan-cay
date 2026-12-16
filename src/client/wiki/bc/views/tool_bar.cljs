@@ -38,10 +38,11 @@
              [:button.big-btn.big-btn-left
               {:on-click (fn [] (nav/<enter-view! #(page/cancel-editing! db)))}
               [:span {:class [:material-symbols-sharp :clickable]} "close"]]
+             ;; the editor stays open until the save succeeds (the loaded
+             ;; response then ends edit mode): a refused save must leave
+             ;; the text in place
              [:button.big-btn.big-btn-right
-              {:on-click (fn []
-                           (mode/set-view-mode! db)
-                           (page/<save-page! db))}
+              {:on-click (fn [] (page/<save-page! db))}
               [:span {:class [:material-symbols-sharp :clickable]} "save"]]]]
 
            :viewing
